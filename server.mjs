@@ -45,7 +45,7 @@ async function api(req, url) {
   }
   throw new ApiError(404, 'Not found.');
 }
-const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/gauge.js': ['gauge.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/coingecko.svg': ['coingecko.svg', 'image/svg+xml'], '/mark.svg': ['mark.svg', 'image/svg+xml'], '/coin.js': ['coin.js', 'text/javascript'], '/mark-light.svg': ['mark-light.svg', 'image/svg+xml'], '/archivo.woff2': ['archivo.woff2', 'font/woff2'], '/solana.svg': ['solana.svg', 'image/svg+xml'], '/style.css': ['style.css', 'text/css'] };
+const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/gauge.js': ['gauge.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/coingecko.svg': ['coingecko.svg', 'image/svg+xml'], '/cgapi-dark.svg': ['cgapi-dark.svg', 'image/svg+xml'], '/cgapi-light.svg': ['cgapi-light.svg', 'image/svg+xml'], '/jupiter.svg': ['jupiter.svg', 'image/svg+xml'], '/mark.svg': ['mark.svg', 'image/svg+xml'], '/coin.js': ['coin.js', 'text/javascript'], '/mark-light.svg': ['mark-light.svg', 'image/svg+xml'], '/archivo.woff2': ['archivo.woff2', 'font/woff2'], '/solana.svg': ['solana.svg', 'image/svg+xml'], '/style.css': ['style.css', 'text/css'] };
 const PORT = process.env.PORT || 4321;
 http.createServer(async (req, res) => {
   const send = (status, type, body) => res.writeHead(status, { 'content-type': type + '; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': type === 'application/json' ? 'no-store, private' : 'no-cache', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
