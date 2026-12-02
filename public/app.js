@@ -87,7 +87,28 @@ function alertNew(list) {
     for (const g of list) for (const l of g.log.filter(l => l.at > seen && l.level !== 'info').slice(0, 3)) new Notification('Egresso: ' + short(g.wallet), { body: l.text });
   seen = Math.max(seen ?? 0, last);
 }
-async function guards() {
+const post = (path, b) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+function mailBox(g) {
+  const out = el('p', { className: 'mut' }), box = el('div', { className: 'mailbox' }, el('h3', {}, 'Email alerts'));
+  if (g.mail) {
+    const off = el('button', { className: 'ghost', type: 'button' }, 'Stop emails'); off.onclick = async () => { try { await post('/api/mail/stop', { id: g.id }); guards(); } catch (e) { out.textContent = e.message; } };
+    out.textContent = g.mail.state === 'on' ? `On for ${g.mail.to}. At most 3 emails a day.${g.mail.error ? ' The last email failed and will be tried again.' : ''}` : `Check ${g.mail.to} and press Confirm. Nothing else is sent until you do.`;
+    box.append(out, off); return box;
+  }
+  if (!g.mailReady) { box.append(el('p', { className: 'mut' }, 'Email alerts are not switched on yet.')); return box; }
+  const input = el('input', { type: 'email', required: true, autocomplete: 'email', placeholder: 'you@example.com', ariaLabel: 'Email for alerts' }), f = el('form', { className: 'mailform' }, input, el('button', {}, 'Email me'));
+  f.onsubmit = async e => { e.preventDefault(); f.lastChild.disabled = true; try { await post('/api/mail/ask', { id: g.id, email: input.value.trim() }); input.blur(); await guards(true); } catch (x) { out.textContent = x.message; out.className = 'err'; } f.lastChild.disabled = false; };
+  box.append(el('p', { className: 'mut' }, 'We email you only if something looks wrong: no way to sell, a big drop, a big holder selling, a frozen coin, a new approval or a scam coin.'), f, out); return box;
+}
+// Links in emails land here. A button is needed, so a mail scanner opening the link changes nothing.
+function mailLink() {
+  const m = location.hash.match(/^#mail=(confirm|stop)\.([0-9a-f]{48})$/); if (!m) return;
+  const on = m[1] === 'confirm', b = el('button', {}, on ? 'Confirm email alerts' : 'Stop email alerts'), box = el('div', { className: 'card' }, el('p', {}, on ? 'Turn on email alerts for this wallet?' : 'Stop email alerts for this wallet?'), b);
+  b.onclick = async () => { b.disabled = true; try { await post('/api/mail/' + m[1], { token: m[2] }); box.replaceChildren(el('p', {}, on ? 'Email alerts are on.' : 'Email alerts are off and your address is deleted.')); } catch (e) { box.replaceChildren(el('p', { className: 'err' }, e.message)); } history.replaceState(null, '', location.pathname); guards(true); };
+  $('#msg').replaceChildren(box); box.scrollIntoView({ block: 'center' });
+}
+async function guards(force) {
+  if (!force && $('#guards').contains(document.activeElement) && document.activeElement.type === 'email') return; // do not wipe an address being typed
   const live = [];
   const cards = await Promise.all(ids().map(async id => {
     let g; try { g = await call('/api/guard?id=' + id); } catch (e) { if (e.status === 404) keep(ids().filter(x => x !== id)); return null; }
@@ -101,7 +122,7 @@ async function guards() {
       g.calls.length > 0 && (() => { const done = g.calls.filter(k => k.result && !k.result.missed), right = done.filter(k => k.result.right).length; return el('div', { className: 'calls' }, el('h3', {}, done.length ? `Predictions: ${right} of ${done.length} right` : `Predictions: ${g.calls.length} made, none old enough to check`),
         g.calls.slice(0, 8).map(k => el('div', { className: 'log' }, el('time', {}, new Date(k.at).toLocaleString()), el('span', {}, `${k.symbol}: ${k.outlook}, risk ${k.score}. `, k.result ? k.result.missed ? 'Could not be checked.' : el('b', { className: k.result.right ? 'OK' : 'danger' }, `${k.result.right ? 'Right' : 'Wrong'}: ${(k.result.move * 100).toFixed(1)}% after a day`) : el('span', { className: 'mut' }, 'Checked after 24 hours'))))); })(),
       g.error && el('p', { className: 'warn' }, `Last check failed: ${g.error} Showing the last good result.`),
-      g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleString()), el('span', { className: l.level }, l.text))), el('div', { className: 'act' }, more, bell, stop));
+      g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleString()), el('span', { className: l.level }, l.text))), mailBox(g), el('div', { className: 'act' }, more, bell, stop));
   }));
   $('#guards').replaceChildren(...cards.filter(Boolean)); $('#none').hidden = live.length > 0; alertNew(live);
 }
@@ -113,4 +134,4 @@ const redraw = coin($('#coin'), () => isDark() ? ['#b2eb76', '#121d0b'] : ['#182
 const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
 $('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}))); try { localStorage.removeItem('bg'); localStorage.removeItem('wallets'); } catch {} $('#out').replaceChildren(); $('#w').value = ''; wallets(); guards(); $('#msg').replaceChildren(el('p', {}, 'Cleared. Your saved wallets and watches are gone.')); };
-wallets(); guards(); setInterval(guards, 60000);
+wallets(); guards(); setInterval(() => guards(), 60000); mailLink(); addEventListener('hashchange', mailLink);

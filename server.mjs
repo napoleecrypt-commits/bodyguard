@@ -6,7 +6,8 @@ const { scan } = await import('./lib/scan.mjs');
 const { ApiError, ADDRESS } = await import('./lib/sources.mjs');
 const { market, coin } = await import('./lib/market.mjs');
 const { Agent, recap } = await import('./lib/agent.mjs');
-const agent = new Agent({ scan }); await agent.load(); agent.start();
+const { Mailer, mailReady, mailView } = await import('./lib/mail.mjs');
+const mailer = new Mailer(), agent = new Agent({ scan, mailer }); await agent.load(); agent.start();
 
 const recent = new Map(); let running = 0;
 function scanOnce(wallet) {
@@ -22,7 +23,7 @@ function scanOnce(wallet) {
 }
 const hits = new Map(); setInterval(() => hits.clear(), 60000).unref();
 function limit(ip, kind, max) { const k = ip + kind, c = (hits.get(k) || 0) + 1; hits.set(k, c); if (c > max) throw new ApiError(429, 'Too many requests. Wait a minute.'); }
-const view = g => ({ id: g.id, wallet: g.wallet, started: g.started, until: g.until, checks: g.checks, checkedAt: g.checkedAt, error: g.error, total: g.memory.total, log: g.log, recap: recap(g, Date.now()), calls: (g.calls || []).slice(0, 30) });
+const view = g => ({ id: g.id, wallet: g.wallet, started: g.started, until: g.until, checks: g.checks, checkedAt: g.checkedAt, error: g.error, total: g.memory.total, log: g.log, recap: recap(g, Date.now()), calls: (g.calls || []).slice(0, 30), mail: mailView(g), mailReady: mailReady() });
 
 async function body(req) {
   if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new ApiError(415, 'Send JSON.');
@@ -45,6 +46,15 @@ async function api(req, url) {
     if (req.method === 'PUT') return view(await agent.renew(g.id));
     if (req.method === 'DELETE') { await agent.remove(g.id); return { ok: true }; }
     if (req.method === 'GET') return view(g);
+  }
+  if (url.pathname.startsWith('/api/mail/') && req.method === 'POST') {
+    limit(ip, 'e', 6); const b = await body(req), what = url.pathname.slice(10);
+    const byToken = typeof b.token === 'string' && /^[0-9a-f]{48}$/.test(b.token) && [...agent.guards.values()].find(x => x.mail?.token === b.token);
+    if (what === 'ask') { const g = agent.guards.get(b.id); if (!g) throw new ApiError(404, 'That watch has ended.'); await mailer.ask(g, b.email); await agent.save(); return view(g); }
+    const g = byToken || (what === 'stop' && agent.guards.get(b.id)); // confirming needs the link from the email
+    if (!g?.mail) throw new ApiError(404, 'These alerts have already stopped, or the watch has ended.');
+    if (what === 'confirm') g.mail.state = 'on'; else if (what === 'stop') g.mail = null; else throw new ApiError(404, 'Not found.');
+    await agent.save(); return { ok: true };
   }
   throw new ApiError(404, 'Not found.');
 }
