@@ -4,7 +4,8 @@ import { phishing, bigSellers, judge } from '../lib/rules.mjs';
 const levels = x => phishing(x).length;
 test('phishing names', () => {
   assert.ok(levels({ name: 'Claim at jup-drop.com', symbol: 'X' }) >= 2);
-  assert.equal(levels({ name: 'Fake', symbol: 'U​SDC' }), 1);
+  assert.equal(levels({ name: 'Fake', symbol: 'U​SDC', listed: false }), 1);
+  assert.equal(levels({ name: 'Wrapped SOL', symbol: 'SOL' }), 0);
   assert.equal(levels({ name: 'USD Coin', symbol: 'USDC', coingeckoId: 'usd-coin' }), 0);
   assert.equal(levels({ name: 'Broccoli', symbol: 'Broccoli' }), 0);
 });
@@ -22,11 +23,11 @@ test('verdicts', () => {
   const s = (o, b) => judge({ ...c, ...o }, b).status;
   assert.equal(s({}), 'OK');
   assert.equal(s({ exit: { state: 'ok', usd: 70 } }), 'WATCH');
-  assert.equal(s({ exit: { state: 'ok', usd: 20 } }), 'GET OUT');
-  assert.equal(s({ exit: { state: 'none' } }), 'GET OUT');
+  assert.equal(s({ exit: { state: 'ok', usd: 20 } }), 'DANGER');
+  assert.equal(s({ exit: { state: 'none' } }), 'DANGER');
   assert.equal(s({ exit: { state: 'unknown' } }), 'OK');
   assert.equal(s({ delegate: 'D' }), 'WATCH');
-  assert.equal(s({ liquidity: 500 }, c), 'GET OUT');
+  assert.equal(s({ liquidity: 500 }, c), 'DANGER');
   assert.equal(s({ liquidity: null }, c), 'OK');
-  assert.equal(s({ freeze: 'yes' }, c), 'GET OUT');
+  assert.equal(s({ freeze: 'yes' }, c), 'DANGER');
 });
