@@ -1,16 +1,19 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bodyguard</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head><body>
-<header><div class="wrap bar"><a class="logo" href="#top">Bodyguard</a><span class="sol"><img src="/solana.svg" alt="" width="18" height="16">Built on Solana</span><nav><a href="#how">How it works</a><a href="#watching">Watching</a><button id="theme" class="pill" aria-label="Switch light or dark">Dark</button></nav></div></header>
-<section class="hero" id="top"><canvas id="bg" aria-hidden="true"></canvas>
-<div class="wrap intro"><h1>Can you still get out?</h1>
-<p class="lead">Your wallet shows one number. Bodyguard shows what you could really sell for, then keeps watching your coins and warns you when that changes.</p>
-<form id="f"><input id="w" aria-label="Solana wallet address" placeholder="Solana wallet address" autocomplete="off" spellcheck="false"><button id="go">Scan wallet</button><button type="button" id="connect" class="ghost">Connect wallet</button></form>
-<p class="small">Connecting only reads your address. It never asks you to sign.</p></div></section>
-<main class="wrap"><div id="msg" role="status"></div><section id="wallets"></section><section id="out"></section>
-<section id="watching" class="block"><h2 class="title">What your coins are up to.</h2><div id="guards"></div><p id="none" class="mut">Nothing yet. Scan a wallet, then press Watch my coins.</p></section>
-<section id="how" class="block"><h2 class="title">It watches. You decide.</h2><div class="three">
-<div class="card rise"><h3>Scan</h3><p>Reads your coins and asks for live sell prices on the 10 biggest.</p></div>
-<div class="card rise"><h3>Watch</h3><p>Checks every 5 minutes, and looks deeper every hour, for 7 days.</p></div>
-<div class="card rise"><h3>Warn</h3><p>Tells you when coins get hard to sell, big holders sell, or scam coins show up.</p></div></div></section></main>
-<footer class="wrap"><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a> · Sell quotes by Jupiter. Warnings and sell values are Bodyguard's own estimates, not financial advice. No warning does not mean a coin is safe. Bodyguard cannot stop a theft or move your coins.</footer>
+<title>Fire Exit</title><meta name="description" content="See what your Solana coins would really sell for, and get warned before the door shuts.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head><body>
+<div class="top" id="top"><header class="wrap"><a class="logo" href="#top"><img src="/icon.svg" alt="" width="34" height="34">Fire Exit</a><span class="sol"><img src="/solana.svg" alt="" width="18" height="16">Built on Solana</span><nav><a href="#catches">What it catches</a><a href="#watching">Watching</a><button id="theme" class="pill">Dark</button></nav></header>
+<section class="hero wrap"><div class="say"><h1>Know your way out.</h1><p class="lead">Your wallet shows what your coins are worth. Fire Exit shows what you could really sell them for, then watches the door.</p>
+<form id="f"><label for="w">Solana wallet address</label><div class="field"><input id="w" placeholder="Paste an address" autocomplete="off" spellcheck="false"><button id="go">Check my exits</button></div><div class="alt"><button type="button" id="connect" class="text">Connect wallet</button><button type="button" id="try" class="text">Try a public wallet</button></div></form>
+<p class="note">Read only. It never asks you to sign, and can't move your coins.</p></div>
+<figure class="hall"><div id="demo" class="doors"></div><figcaption>Example. A door opens as far as the share of your money you could get out.</figcaption></figure></section></div>
+<main class="wrap"><div id="msg" role="status"></div><section id="out"></section><section id="wallets"></section>
+<section id="catches" class="block"><h2 class="title">A coin can look fine and still have no way out.</h2><div class="list">
+<div><h3>The door is shut</h3><p>No one will buy it right now, whatever price your wallet shows.</p></div>
+<div><h3>The door is narrow</h3><p>Selling all of it would push the price down and cost you a big share.</p></div>
+<div><h3>People are leaving</h3><p>A top holder is selling, matched from real trades and holder data.</p></div>
+<div><h3>The room is emptying</h3><p>Reported liquidity has dropped since you started watching.</p></div>
+<div><h3>It's a trap</h3><p>Coins with links, reward bait or a famous name they don't own.</p></div>
+<div><h3>Someone has a key</h3><p>An address is approved to move your coins, or they have been frozen.</p></div></div></section>
+<section id="watching" class="block"><h2 class="title">Coins being watched</h2><div id="guards"></div><p id="none" class="empty">Nothing here yet. Check a wallet, then choose “Watch my exits for 7 days”. We look every 5 minutes and dig deeper every hour.</p></section></main>
+<footer><div class="wrap"><p class="end">Fire Exit</p><p><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a> · Sell quotes by Jupiter</p><p>Warnings and sell values are Fire Exit's own estimates, not financial advice. An open door today does not mean a coin is safe. Fire Exit cannot stop a theft.</p></div></footer>
 <script src="/app.js" type="module"></script></body></html>

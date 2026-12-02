@@ -1,4 +1,4 @@
-import { start } from '/field.js';
+import { door } from '/doors.js';
 const $ = s => document.querySelector(s);
 // Coin names are written by strangers, so everything goes in as text, never as HTML.
 function el(tag, p = {}, ...kids) { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; }
@@ -11,13 +11,15 @@ async function call(path, opt) { let r; try { r = await fetch(path, opt); } catc
 const ids = () => { try { return JSON.parse(localStorage.getItem('bg') || '[]'); } catch { return []; } };
 const keep = v => { try { localStorage.setItem('bg', JSON.stringify(v)); } catch {} };
 
-function row(c) {
-  const state = c.deep || c.flags.length ? c.status : 'UNCHECKED';
-  const sell = !c.deep ? null : c.exit?.state === 'ok' ? 'sells for ' + usd(c.exit.usd) : c.exit?.state === 'none' ? 'no sell route' : 'sell price unknown';
-  return el('div', { className: 'row' }, el('span', { className: 'tag ' + state }, state === 'UNCHECKED' ? 'Not checked' : state),
-    el('div', {}, el('b', {}, c.symbol || 'Unknown'), c.flags.map(f => el('p', { className: f.level }, f.text)), c.pnl && c.mint !== USDC && el('p', { className: 'mut' }, c.pnl.known ? `Made or lost on sales so far: ${signed(c.pnl.realized)}. ${c.pnl.unrealized === null ? '' : `On what you still hold: ${signed(c.pnl.unrealized)}.`}` : 'Profit unknown: not every coin has a recorded buy.'),
-      c.status !== 'OK' && c.deep && c.exit?.state === 'ok' && el('a', { href: 'https://jup.ag/swap?' + new URLSearchParams({ sell: c.native ? SOL : c.mint, buy: USDC }), target: '_blank', rel: 'noopener noreferrer' }, 'Open on Jupiter to sell'), c.deep && !c.sellersChecked && el('p', { className: 'mut' }, 'Big sellers could not be checked.')),
-    el('div', { className: 'num' }, usd(c.value), el('div', { className: 'mut' }, sell)));
+const shareOf = c => c.exit?.state === 'none' || c.flags.some(f => f.key === 'frozen') ? 0 : c.exit?.state === 'ok' && c.value > 0 ? c.exit.usd / c.value : null;
+function coinCard(c) {
+  const share = shareOf(c), state = c.deep || c.flags.length ? c.status : 'UNCHECKED';
+  const says = share === null ? 'Exit not checked' : share === 0 ? 'No way out right now' : `You could get ${usd(c.exit.usd)} out`;
+  return el('div', { className: 'coin' }, door(share, says), el('div', {}, el('div', { className: 'head' }, el('b', {}, c.symbol || 'Unknown'), el('span', {}, usd(c.value))),
+    el('p', { className: 'tag ' + state }, says), c.flags.map(f => el('p', { className: f.level }, f.text)),
+    c.pnl && c.mint !== USDC && el('p', { className: 'mut' }, c.pnl.known ? `Sales so far: ${signed(c.pnl.realized)}.${c.pnl.unrealized === null ? '' : ` Still held: ${signed(c.pnl.unrealized)}.`}` : 'Profit unknown: not every coin has a recorded buy.'),
+    c.deep && !c.sellersChecked && el('p', { className: 'mut' }, 'Big sellers could not be checked.'),
+    c.status !== 'OK' && c.deep && c.exit?.state === 'ok' && el('p', {}, el('a', { href: 'https://jup.ag/swap?' + new URLSearchParams({ sell: c.native ? SOL : c.mint, buy: USDC }), target: '_blank', rel: 'noopener noreferrer' }, 'Open on Jupiter to sell'))));
 }
 // Saved wallets stay in this browser only.
 const saved = () => { try { return JSON.parse(localStorage.getItem('wallets') || '[]'); } catch { return []; } };
@@ -31,26 +33,26 @@ function wallets() {
 function line(points) {
   if (points.length < 2) return null;
   const v = points.map(p => p[1]), lo = Math.min(...v), hi = Math.max(...v), ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'polyline');
-  svg.setAttribute('viewBox', '0 0 600 70'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Wallet value while watching');
+  svg.setAttribute('viewBox', '0 0 600 70'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('class', 'line'); svg.setAttribute('aria-label', 'Wallet value while watching');
   p.setAttribute('points', v.map((y, i) => `${i / (v.length - 1) * 600},${hi === lo ? 35 : 66 - (y - lo) / (hi - lo) * 62}`).join(' ')); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2'); svg.append(p); return svg;
 }
 function show(s) {
   save([{ wallet: s.wallet, total: s.total }, ...saved().filter(w => w.wallet !== s.wallet)].slice(0, 10)); wallets();
   const count = k => s.coins.filter(c => c.status === k && (c.deep || c.flags.length)).length, biggest = s.coins[0] && s.total > 0 ? Math.round(s.coins[0].value / s.total * 100) : 0;
-  const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Watch my coins for 7 days');
+  const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Watch my exits for 7 days');
   guard.onclick = async () => { guard.disabled = true; try { const g = await call('/api/guard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: s.wallet }) }); keep([g.id, ...ids()].slice(0, 10)); await guards(); $('#guards').scrollIntoView({ behavior: 'smooth' }); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); } guard.disabled = false; };
   $('#out').replaceChildren(
-    el('div', { className: 'card' }, el('p', { className: 'addr' }, s.wallet), el('div', { className: 'two' },
-      el('div', {}, el('span', { className: 'mut' }, `Shown value of ${s.exit.coins} checked coins`), el('div', { className: 'big' }, usd(s.exit.shown))),
-      el('div', {}, el('span', { className: 'mut' }, 'What they would sell for now'), el('div', { className: 'big ' + (s.exit.shown && gap / s.exit.shown > 0.2 ? 'danger' : '') }, usd(s.exit.sell)))),
-      el('p', { className: 'mut' }, `Whole wallet shows ${usd(s.total)} across ${s.holdings} holdings. We read the top ${s.shownCoins} and fully check the 10 biggest worth $1 or more. Each coin is priced as if sold alone.`),
+    el('div', { className: 'card' }, el('p', { className: 'addr' }, s.wallet), el('div', { className: 'sum' }, door(s.exit.shown ? s.exit.sell / s.exit.shown : null, 'How much of these coins you could get out'),
+      el('div', {}, el('span', { className: 'mut' }, `Your wallet shows, for ${s.exit.coins} checked coins`), el('div', { className: 'big' }, usd(s.exit.shown))),
+      el('div', {}, el('span', { className: 'mut' }, 'You could get out now'), el('div', { className: 'big ' + (s.exit.shown && gap / s.exit.shown > 0.2 ? 'danger' : 'info') }, usd(s.exit.sell)))),
+      el('p', { className: 'mut' }, `The whole wallet shows ${usd(s.total)} across ${s.holdings} holdings. We read the top ${s.shownCoins} and check the 10 biggest worth $1 or more, each as if sold alone.`),
       s.exit.unknown > 0 && el('p', { className: 'warn' }, `${s.exit.unknown} coins had no sell price this time and are not counted.`),
       !s.approvalsChecked && el('p', { className: 'warn' }, 'Frozen coins and approvals could not be checked this time.'),
       !s.transfersChecked && el('p', { className: 'warn' }, 'Incoming coins could not be checked this time.'), guard),
     el('div', { className: 'card' }, el('div', { className: 'stats' }, stat('In danger', count('DANGER'), count('DANGER') ? 'danger' : ''), stat('To watch', count('WATCH'), count('WATCH') ? 'warn' : ''), stat('Biggest coin', `${biggest}% ${s.coins[0]?.symbol || ''}`),
       stat('Profit on sales', s.pnl ? signed(s.pnl.realized) : 'no data')), s.pnl?.unknownSales > 0 && el('p', { className: 'mut' }, `Not counted: ${usd(s.pnl.unknownSales)} of sales where not every coin has a recorded buy.`)),
     s.bait.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Sent to you, looks like bait'), s.bait.map(b => el('div', { className: 'row' }, el('span', { className: 'tag DANGER' }, 'DANGER'), el('div', {}, el('b', {}, b.symbol || 'Unknown'), el('p', { className: 'addr' }, b.mint), b.flags.map(f => el('p', { className: 'danger' }, f.text))), el('div')))) || '',
-    el('div', { className: 'card' }, el('h2', {}, 'Your coins'), coins.length ? coins.map(row) : el('p', {}, 'No coins worth $1 or more.')),
+    el('div', { className: 'block' }, el('h2', { className: 'title' }, 'Your exits'), coins.length ? el('div', { className: 'coins' }, coins.sort((a, b) => ['DANGER', 'WATCH', 'OK'].indexOf(a.status) - ['DANGER', 'WATCH', 'OK'].indexOf(b.status)).map(coinCard)) : el('p', {}, 'No coins worth $1 or more.')),
     s.activity.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Latest moves'), s.activity.map(a => el('div', { className: 'log' }, el('time', {}, new Date(a.at).toLocaleDateString()), el('span', { className: a.flagged ? 'danger' : '' }, `${a.dir === 'in' ? 'Received' : 'Sent'} ${a.amount === null ? '' : a.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${a.symbol || 'unknown coin'} ${a.dir === 'in' ? 'from' : 'to'} ${short(a.other)}${a.flagged ? ' (suspicious name)' : ''}`)))) || '');
 }
 async function scan(wallet) {
@@ -69,7 +71,7 @@ let seen = null;
 function alertNew(list) {
   const last = Math.max(0, ...list.flatMap(g => g.log.map(l => l.at)));
   if (seen !== null && 'Notification' in window && Notification.permission === 'granted')
-    for (const g of list) for (const l of g.log.filter(l => l.at > seen && l.level !== 'info').slice(0, 3)) new Notification('Bodyguard: ' + short(g.wallet), { body: l.text });
+    for (const g of list) for (const l of g.log.filter(l => l.at > seen && l.level !== 'info').slice(0, 3)) new Notification('Fire Exit: ' + short(g.wallet), { body: l.text });
   seen = Math.max(seen ?? 0, last);
 }
 async function guards() {
@@ -88,7 +90,9 @@ async function guards() {
   }));
   $('#guards').replaceChildren(...cards.filter(Boolean)); $('#none').hidden = live.length > 0; alertNew(live);
 }
+$('#try').onclick = () => { $('#w').value = 'AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51'; scan($('#w').value); };
+for (const [name, share, text] of [['Coin A', 0.99, '99% gets out'], ['Coin B', 0.62, '62% gets out'], ['Coin C', 0, 'No way out']]) $('#demo').append(el('div', {}, door(share, `${name}: ${text}`), el('b', {}, name), el('span', {}, text)));
 const root = document.documentElement, isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-const redraw = start($('#bg'), () => isDark() ? ['#4a4660', '#8f7bf0', '#2fc597'] : ['#b9b6c9', '#6a4fe0', '#12a67c']), label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
+const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; };
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
 wallets(); guards(); setInterval(guards, 60000);
