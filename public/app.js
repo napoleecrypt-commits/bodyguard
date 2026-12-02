@@ -95,7 +95,7 @@ async function guards() {
 $('#try').onclick = () => { $('#w').value = 'AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51'; scan($('#w').value); };
 for (const [name, share, text] of [['Coin A', 0.99, '99% gets out'], ['Coin B', 0.62, '62% gets out'], ['Coin C', 0, 'No way out']]) $('#demo').append(el('div', {}, door(share, `${name}: ${text}`), el('b', {}, name), el('span', {}, text)));
 const root = document.documentElement, isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-const redraw = coin($('#coin'), () => isDark() ? ['#e9cfa4', '#231810'] : ['#4a2f1f', '#f8f0e1']);
+const redraw = coin($('#coin'), () => isDark() ? ['#b2eb76', '#121d0b'] : ['#18280e', '#f4faed']);
 const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
 $('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}))); try { localStorage.removeItem('bg'); localStorage.removeItem('wallets'); } catch {} $('#out').replaceChildren(); $('#w').value = ''; wallets(); guards(); $('#msg').replaceChildren(el('p', {}, 'Cleared. Your saved wallets and watches are gone.')); };
