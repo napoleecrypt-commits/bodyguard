@@ -1,7 +1,7 @@
 // The moving background from the portfolio, in plain WebGL: blue lines in light mode, rainbow glow in dark mode.
 const FRAG = `precision highp float;uniform vec2 resolution;uniform float time;uniform float dark;
 void main(){vec2 uv=(gl_FragCoord.xy*2.-resolution.xy)/min(resolution.x,resolution.y);float t=time*.05;vec3 c=vec3(0.);
-for(int j=0;j<3;j++){float s=0.;for(int i=0;i<5;i++){s+=.002*float(i*i)/abs(fract(t-.01*float(j)+float(i)*.01)*2.4-length(uv)+mod(uv.x+uv.y,.2));}
+for(int j=0;j<3;j++){float s=0.;for(int i=0;i<5;i++){float k=t-.01*float(j)+float(i)*.01,q=length(uv)-mod(uv.x+uv.y,.2);s+=.002*float(i*i)*(1./abs(fract(k)*2.4-q)+1./abs(fract(k+.5)*2.4-q));}
 if(j==0)c.r=s;else if(j==1)c.g=s;else c.b=s;}
 if(dark>.5){vec3 k=clamp(c,0.,1.);float a=smoothstep(.08,.6,max(k.r,max(k.g,k.b)));gl_FragColor=vec4(k*a,a);}
 else{vec3 w=clamp(c*2.5,0.,1.);float s=smoothstep(.25,1.,max(w.r,max(w.g,w.b)));
