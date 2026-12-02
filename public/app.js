@@ -1,4 +1,4 @@
-import { start } from '/shader.js';
+import { start } from '/field.js';
 const $ = s => document.querySelector(s);
 // Coin names are written by strangers, so everything goes in as text, never as HTML.
 function el(tag, p = {}, ...kids) { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; }
@@ -89,6 +89,6 @@ async function guards() {
   $('#guards').replaceChildren(...cards.filter(Boolean)); $('#none').hidden = live.length > 0; alertNew(live);
 }
 const root = document.documentElement, isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-const redraw = start($('#bg'), isDark), label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
+const redraw = start($('#bg'), () => isDark() ? ['#4a4660', '#8f7bf0', '#2fc597'] : ['#b9b6c9', '#6a4fe0', '#12a67c']), label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
 wallets(); guards(); setInterval(guards, 60000);
