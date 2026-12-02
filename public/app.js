@@ -1,9 +1,10 @@
 import { door } from '/doors.js';
+import { coin } from '/coin.js';
 const $ = s => document.querySelector(s);
 // Coin names are written by strangers, so everything goes in as text, never as HTML.
 function el(tag, p = {}, ...kids) { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; }
 const usd = v => v === null || v === undefined ? 'no price' : v > 0 && v < 0.01 ? 'under $0.01' : '$' + v.toLocaleString('en-US', { maximumFractionDigits: v < 1000 ? 2 : 0 });
-const signed = v => v === null ? 'unknown' : (v < 0 ? '-' : '+') + usd(Math.abs(v));
+const signed = v => v === null ? 'unknown' : Math.abs(v) < 0.01 ? '$0' : (v < 0 ? '-' : '+') + usd(Math.abs(v));
 const SOL = 'So11111111111111111111111111111111111111112', USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const short = a => a ? a.slice(0, 4) + '…' + a.slice(-4) : 'unknown';
 const stat = (k, v, c = '') => el('div', {}, el('span', { className: 'mut' }, k), el('b', { className: c }, v));
@@ -93,6 +94,7 @@ async function guards() {
 $('#try').onclick = () => { $('#w').value = 'AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51'; scan($('#w').value); };
 for (const [name, share, text] of [['Coin A', 0.99, '99% gets out'], ['Coin B', 0.62, '62% gets out'], ['Coin C', 0, 'No way out']]) $('#demo').append(el('div', {}, door(share, `${name}: ${text}`), el('b', {}, name), el('span', {}, text)));
 const root = document.documentElement, isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; };
+const redraw = coin($('#coin'), () => isDark() ? ['#e9cfa4', '#231810'] : ['#4a2f1f', '#f8f0e1']);
+const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
 wallets(); guards(); setInterval(guards, 60000);
