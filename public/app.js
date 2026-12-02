@@ -1,107 +1,52 @@
 const $ = s => document.querySelector(s);
 // Coin names are written by strangers, so everything goes in as text, never as HTML.
-function el(tag, props = {}, ...kids) {
-  const e = Object.assign(document.createElement(tag), props);
-  e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e;
+function el(tag, p = {}, ...kids) { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; }
+const usd = v => v === null || v === undefined ? 'no price' : v > 0 && v < 0.01 ? 'under $0.01' : '$' + v.toLocaleString('en-US', { maximumFractionDigits: v < 1000 ? 2 : 0 });
+async function call(path, opt) { let r; try { r = await fetch(path, opt); } catch { throw new Error('No connection. Try again.'); } const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error), { status: r.status }); return j; }
+const ids = () => { try { return JSON.parse(localStorage.getItem('bg') || '[]'); } catch { return []; } };
+const keep = v => { try { localStorage.setItem('bg', JSON.stringify(v)); } catch {} };
+
+function row(c) {
+  const state = c.deep || c.flags.length ? c.status : 'UNCHECKED';
+  const sell = !c.deep ? null : c.exit?.state === 'ok' ? 'sells for ' + usd(c.exit.usd) : c.exit?.state === 'none' ? 'no sell route' : 'sell price unknown';
+  return el('div', { className: 'row' }, el('span', { className: 'tag ' + state }, state === 'UNCHECKED' ? 'Not checked' : state),
+    el('div', {}, el('b', {}, c.symbol || 'Unknown'), c.flags.map(f => el('p', { className: f.level }, f.text)), c.deep && !c.sellersChecked && el('p', { className: 'mut' }, 'Big sellers could not be checked.')),
+    el('div', { className: 'num' }, usd(c.value), el('div', { className: 'mut' }, sell)));
 }
-const usd = v => v === null || v === undefined ? 'no data' : v > 0 && v < 0.01 ? '$' + v.toPrecision(3) : '$' + v.toLocaleString('en-US', { maximumFractionDigits: v < 1000 ? 2 : 0 });
-const get = async (path, params) => {
-  let r; try { r = await fetch(`${path}?${new URLSearchParams(params)}`); } catch { throw new Error('No connection. Try again.'); }
-  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+function show(s) {
+  const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Guard this wallet for 24 hours');
+  guard.onclick = async () => { guard.disabled = true; try { const g = await call('/api/guard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: s.wallet }) }); keep([g.id, ...ids()].slice(0, 10)); await guards(); $('#guards').scrollIntoView({ behavior: 'smooth' }); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); } guard.disabled = false; };
+  $('#out').replaceChildren(
+    el('div', { className: 'card' }, el('p', { className: 'addr' }, s.wallet), el('div', { className: 'two' },
+      el('div', {}, el('span', { className: 'mut' }, `Shown value of ${s.exit.coins} checked coins`), el('div', { className: 'big' }, usd(s.exit.shown))),
+      el('div', {}, el('span', { className: 'mut' }, 'What they would sell for now'), el('div', { className: 'big ' + (s.exit.shown && gap / s.exit.shown > 0.2 ? 'danger' : '') }, usd(s.exit.sell)))),
+      el('p', { className: 'mut' }, `Whole wallet shows ${usd(s.total)} across ${s.holdings} holdings. We read the top ${s.shownCoins} and fully check the 10 biggest worth $1 or more. Each coin is priced as if sold alone.`),
+      s.exit.unknown > 0 && el('p', { className: 'warn' }, `${s.exit.unknown} coins had no sell price this time and are not counted.`),
+      !s.approvalsChecked && el('p', { className: 'warn' }, 'Frozen coins and approvals could not be checked this time.'),
+      !s.transfersChecked && el('p', { className: 'warn' }, 'Incoming coins could not be checked this time.'), guard),
+    s.bait.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Sent to you, looks like bait'), s.bait.map(b => el('div', { className: 'row' }, el('span', { className: 'tag DANGER' }, 'DANGER'), el('div', {}, el('b', {}, b.symbol || 'Unknown'), el('p', { className: 'addr' }, b.mint), b.flags.map(f => el('p', { className: 'danger' }, f.text))), el('div')))) || '',
+    el('div', { className: 'card' }, el('h2', {}, 'Your coins'), coins.length ? coins.map(row) : el('p', {}, 'No coins worth $1 or more.')));
+}
+async function scan(wallet) {
+  $('#go').disabled = true; $('#msg').replaceChildren(el('p', { className: 'mut' }, 'Scanning your coins and asking for real sell prices. This takes about 20 seconds.'));
+  try { show(await call('/api/scan?' + new URLSearchParams({ wallet }))); $('#msg').replaceChildren(); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); }
+  $('#go').disabled = false;
+}
+$('#f').onsubmit = e => { e.preventDefault(); scan($('#w').value.trim()); };
+$('#connect').onclick = async () => {
+  const p = window.phantom?.solana || window.solana;
+  if (!p) return $('#msg').replaceChildren(el('p', { className: 'err' }, 'No Solana wallet found in this browser. Paste your address instead.'));
+  try { const r = await p.connect(); $('#w').value = (r?.publicKey || p.publicKey).toString(); scan($('#w').value); } catch { $('#msg').replaceChildren(el('p', { className: 'err' }, 'Wallet connection was cancelled.')); }
 };
-const logo = u => /^https:\/\//.test(u || '') ? el('img', { src: u, alt: '' }) : null;
-const stat = (k, v) => el('div', {}, el('span', { className: 'mut' }, k), el('b', {}, v));
-const card = (title, ...kids) => el('div', { className: 'card' }, title && el('h2', {}, title), ...kids);
-
-async function run(form, out, fn) {
-  const b = form.querySelector('button'); b.disabled = true;
-  out.replaceChildren(el('p', { className: 'mut' }, 'Checking live data…'));
-  try { out.replaceChildren(...await fn()); } catch (e) { out.replaceChildren(el('p', { className: 'err' }, e.message)); }
-  b.disabled = false;
-}
-
-function claimsCard(claims) {
-  if (!claims.length) return card('Claims', el('p', { className: 'mut' }, 'No claims we can read in that text. Here is the coin itself.'));
-  return card('Claims', claims.map((c, i) => {
-    const s = el('span', { className: 'stamp ' + (c.verdict === "CAN'T CHECK" ? 'CANT' : c.verdict) }, c.verdict);
-    s.style.animationDelay = i * 0.25 + 's';
-    return el('div', { className: 'claim' }, s, el('div', {}, el('p', {}, el('b', {}, `“${c.claim}”`)), el('p', { className: 'mut' }, c.why)));
-  }));
-}
-
-function realCard(m) {
-  if (!m) return null;
-  return card(m.sure ? 'Most likely the real one' : 'Not sure which one is real',
-    el('p', {}, m.sure ? 'This address has a CoinGecko coin page and the name matches.' : 'No matching coin here has a CoinGecko page. This one reports the most liquidity, which can be faked. Confirm the address before you buy.'),
-    m.copies.length > 0 && el('p', {}, el('b', {}, `${m.copies.length} more with the same name:`)),
-    m.copies.slice(0, 5).map(c => el('div', { className: 'row' }, el('div', { className: 'addr' }, c.address), el('div', {}, usd(c.liquidity), el('div', { className: 'mut' }, 'reported liquidity')))));
-}
-
-function coinCard(t) {
-  const yes = v => v === 'no' ? 'Off' : v ? 'Still on' : 'no data';
-  const c = card(null, el('div', { className: 'coin' }, logo(t.image), el('div', {}, el('h2', {}, `${t.name} (${t.symbol})`), el('div', { className: 'addr' }, t.address))),
-    el('div', { className: 'grid' }, stat('Price', usd(t.price)), stat('24h', t.change.h24 === null ? 'no data' : t.change.h24 + '%'), stat('Market value', usd(t.marketCap)), stat('Liquidity', usd(t.liquidity)),
-      stat('24h volume', usd(t.volume24h)), stat('Holders', t.holders?.toLocaleString('en-US') ?? 'no data'), stat('Top 10 hold', t.top10 === null ? 'no data' : t.top10.toFixed(1) + '%'), stat('More can be made', yes(t.mint)), stat('Can be frozen', yes(t.freeze))));
-  if (t.pools[0]) get('/api/chart', { pool: t.pools[0].address }).then(p => c.append(el('p', { className: 'mut' }, 'Last 7 days'), line(p))).catch(() => c.append(el('p', { className: 'mut' }, 'Chart unavailable right now.')));
-  return c;
-}
-
-function line(points) {
-  const v = points.map(p => p[1]), lo = Math.min(...v), hi = Math.max(...v), ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'polyline');
-  svg.setAttribute('viewBox', '0 0 600 120'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Price, last 7 days');
-  path.setAttribute('points', v.map((y, i) => `${i / Math.max(1, v.length - 1) * 600},${115 - (y - lo) / (hi - lo || 1) * 110}`).join(' '));
-  path.setAttribute('fill', 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '2'); svg.append(path); return svg;
-}
-
-function exitCard(t) {
-  const amt = el('input', { type: 'number', min: 1, value: 100, ariaLabel: 'Dollar amount' }), out = el('div');
-  const f = el('form', { className: 'inline' }, amt, el('button', {}, 'Test my exit'));
-  f.onsubmit = e => { e.preventDefault(); run(f, out, async () => {
-    const r = await get('/api/exit', { mint: t.address, usd: amt.value });
-    if (r.back === null) return [el('p', { className: 'err' }, 'No route found to buy and sell this amount.')];
-    return [el('p', {}, `Buy ${usd(r.usd)} and sell straight away, and you get about `, el('b', {}, usd(r.back)), ` back (${((r.back / r.usd - 1) * 100).toFixed(1)}%).`)];
-  }); };
-  return card('Can you get out?', f, out);
-}
-
-$('#f-check').onsubmit = e => { e.preventDefault(); run(e.target, $('#r-check'), async () => {
-  const r = await get('/api/check', { q: $('#q').value });
-  return [claimsCard(r.claims), realCard(r.match), coinCard(r.token), exitCard(r.token)].filter(Boolean);
-}); };
-
-$('#f-bags').onsubmit = e => { e.preventDefault(); run(e.target, $('#r-bags'), async () => {
-  const r = await get('/api/bags', { wallet: $('#w').value.trim() });
-  if (!r.rows.length) return [el('p', {}, 'No priced coins worth $1 or more in this wallet.')];
-  return [card(null, el('div', { className: 'grid' }, el('div', {}, el('span', { className: 'mut' }, 'Shows'), el('div', { className: 'big' }, usd(r.shown))), el('div', {}, el('span', { className: 'mut' }, 'Would sell for'), el('div', { className: 'big' }, usd(r.sell)))),
-    el('p', { className: 'mut' }, `Top ${r.rows.length} coins. ${r.skipped} other coins are not counted.`)),
-    card('Your coins', r.rows.map(c => el('div', { className: 'row' }, el('div', {}, el('b', {}, c.symbol || 'Unknown'), el('div', { className: 'mut' }, c.why || '')), el('div', {}, usd(c.sell), el('div', { className: 'mut' }, 'shows ' + usd(c.shown))))))];
-}); };
-
-// Watch ids live only in this browser; the agent itself runs on the server.
-const ids = () => { try { return JSON.parse(localStorage.getItem('cap') || '[]'); } catch { return []; } };
-const keep = v => { try { localStorage.setItem('cap', JSON.stringify(v)); } catch {} };
-async function feed() {
+async function guards() {
   const cards = await Promise.all(ids().map(async id => {
-    let w; try { w = await get('/api/watch', { id }); } catch (e) { if (/not found/i.test(e.message)) keep(ids().filter(x => x !== id)); return null; }
-    const stop = el('button', {}, 'Stop guarding');
-    stop.onclick = async () => { await fetch('/api/watch?id=' + id, { method: 'DELETE' }); keep(ids().filter(x => x !== id)); feed(); };
-    return card(`${w.name} (${w.symbol})`, el('p', { className: 'mut' }, `${w.amount.toLocaleString('en-US')} coins, limit ${usd(w.floor)}`),
-      w.log.slice(0, 8).map(l => el('div', { className: 'claim' }, el('span', { className: 'stamp ' + l.status.split(' ').pop().replace('DATA', 'NO') }, l.status),
-        el('div', {}, l.reasons.map(r => el('p', {}, r)), el('p', { className: 'addr' }, `${new Date(l.at).toLocaleTimeString()} · ${l.sources.join(' · ')}`)))), stop);
+    let g; try { g = await call('/api/guard?id=' + id); } catch (e) { if (e.status === 404) keep(ids().filter(x => x !== id)); return null; }
+    const stop = el('button', { className: 'ghost' }, 'Stop guarding'); stop.onclick = async () => { await call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}); keep(ids().filter(x => x !== id)); guards(); };
+    return el('div', { className: 'card' }, el('h2', {}, 'Guard log'), el('p', { className: 'addr' }, g.wallet),
+      el('p', { className: 'mut' }, `${g.checks} checks so far, last at ${new Date(g.checkedAt).toLocaleTimeString()}. Ends ${new Date(g.until).toLocaleString()}.`),
+      g.error && el('p', { className: 'warn' }, `Last check failed: ${g.error} Showing the last good result.`),
+      g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleTimeString()), el('span', { className: l.level }, l.text))), stop);
   }));
-  $('#feed').replaceChildren(...cards.filter(Boolean));
+  $('#guards').replaceChildren(...cards.filter(Boolean));
 }
-$('#f-guard').onsubmit = e => { e.preventDefault(); run(e.target, $('#r-guard'), async () => {
-  const r = await fetch('/api/watch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: $('#g-a').value.trim(), amount: $('#g-n').value, floor: $('#g-f').value }) });
-  const j = await r.json(); if (!r.ok) throw new Error(j.error);
-  keep([j.id, ...ids()]); await feed(); return [];
-}); };
-feed(); setInterval(feed, 60000);
-
-function route() {
-  const p = ['check', 'bags'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'guard';
-  for (const x of ['guard', 'check', 'bags']) $('#p-' + x).hidden = p !== x;
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + p));
-}
-addEventListener('hashchange', route); route();
+guards(); setInterval(guards, 60000);

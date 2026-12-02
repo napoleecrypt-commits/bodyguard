@@ -1,22 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cap</title><link rel="stylesheet" href="/style.css"></head><body>
-<header><a class="logo" href="#guard">cap<span>?</span></a><nav><a href="#guard">Agent</a><a href="#check">Check</a><a href="#bags">My Bags</a></nav></header>
+<title>Bodyguard</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><b class="logo">Bodyguard</b><span class="on">On duty</span></header>
 <main>
-<section id="p-guard">
-  <h1>Your bag has a guard now.</h1><p class="sub">Tell it what you hold and the least you want to get out. It keeps checking and tells you when to leave, and why.</p>
-  <form id="f-guard"><input id="g-a" aria-label="Coin address" placeholder="Coin address" autocomplete="off"><div class="inline gap"><input id="g-n" type="number" min="0" step="any" aria-label="Coins you hold" placeholder="Coins you hold"><input id="g-f" type="number" min="0" step="any" aria-label="Least dollars you want out" placeholder="Limit in $"></div><button>Start guarding</button></form>
-  <div id="r-guard" aria-live="polite"></div><div id="feed"></div>
-</section>
-<section id="p-check" hidden>
-  <h1>Is it cap?</h1><p class="sub">Paste a message, a coin name or an address. We check it against live Solana data.</p>
-  <form id="f-check"><textarea id="q" rows="4" maxlength="2000" aria-label="Message, coin name or address" placeholder="$BONK is up 500% today, 100k holders, mint revoked, LP burned"></textarea><button>Check it</button></form>
-  <div id="r-check" aria-live="polite"></div>
-</section>
-<section id="p-bags" hidden>
-  <h1>What are your bags really worth?</h1><p class="sub">Paste a Solana wallet. See what it shows and what it would sell for.</p>
-  <form id="f-bags"><input id="w" aria-label="Solana wallet address" placeholder="Solana wallet address" autocomplete="off"><button>Check wallet</button></form>
-  <div id="r-bags" aria-live="polite"></div>
-</section>
+<section class="hero"><h1>Your wallet says one number.<br>Can you actually get it out?</h1>
+<p>Add a Solana wallet. Bodyguard scans your coins, then keeps watch for big sellers, scam coins and exits closing.</p>
+<form id="f"><input id="w" aria-label="Solana wallet address" placeholder="Solana wallet address" autocomplete="off" spellcheck="false"><button id="go">Scan wallet</button><button type="button" id="connect" class="ghost">Connect wallet</button></form>
+<p class="small">Connecting only reads your address. Bodyguard never asks you to sign anything.</p></section>
+<div id="msg" role="status"></div><section id="out"></section><section id="guards"></section>
 </main>
-<footer><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a> · Sell quotes by Jupiter · Verdicts and estimates are Cap's own, not financial advice.</footer>
+<footer><a href="https://www.coingecko.com/en/api">Data by CoinGecko API</a> · Sell quotes by Jupiter. Warnings and sell values are Bodyguard's own estimates, not financial advice. No warning does not mean a coin is safe.</footer>
 <script src="/app.js" type="module"></script></body></html>

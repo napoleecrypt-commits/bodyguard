@@ -1,20 +1,18 @@
-# Cap
-An agent that guards the Solana coins you hold. Give it a coin, how many you have and the least you want out. It re-checks every 5 minutes, decides OK, WATCH or GET OUT, and logs why with the data behind it. It also has:
-
-Paste a message, coin name or address and see which claims about a Solana coin are true, cap or uncheckable. Also finds copies with the same name, tests whether you could sell, and shows what a wallet would really sell for.
+# Bodyguard
+An agent that watches a Solana wallet. It scans your coins, shows what they would really sell for, and keeps checking for big holders selling, suspicious coins and exits closing. It logs only what changed. It never asks you to sign anything.
 
 ## Setup
 Needs Node 20.12 or newer. No packages to install.
 ```
-cp env.example .env   # add your CoinGecko key (optional, the keyless API is slower)
+cp env.example .env   # add your CoinGecko key
 npm start             # http://localhost:4321
 npm test
 ```
 
 ## How Coingecko API is used
-Token data, token info (holders, mint and freeze authority), pool search, pool price history and multi-token prices. Every claim verdict compares the message with these.
+Wallet balances, wallet transfers, token info, top holders and token trades drive every scan and alert. Matching large trades with top holders shows who is selling.
 
 ## How Solana is used
-Coins are read by their Solana address, wallet balances come from Solana RPC, and sell quotes come from live Solana pools through Jupiter. The app never asks for keys or signatures.
+Wallet coins, approvals and frozen accounts are read from Solana, with an optional wallet connection for your address. Sell values are live Solana swap quotes from Jupiter.
 
-Verdicts and sell estimates are Cap's own calculations, not CoinGecko fields.
+Warnings and sell values are Bodyguard's own estimates, not CoinGecko fields.
