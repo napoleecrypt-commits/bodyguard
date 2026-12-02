@@ -142,8 +142,3 @@ $('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/ap
 call('/api/status').then(st => { if (st.watch) return; document.body.classList.add('nowatch'); $('.lead').textContent = 'Egresso reads your Solana wallet and asks what each coin would really sell for.';
   $('#watching h2').textContent = '7-day watching is coming'; $('#watching p:not(.mono)').textContent = 'It is not switched on yet. Scans, risk scores and the market work now.'; $('#none').hidden = true; $('#risk p:not(.mono)').textContent = 'Each score adds up on-chain facts you can open and read.'; }).catch(() => {});
 wallets(); guards(); setInterval(() => guards(), 60000); mailLink(); addEventListener('hashchange', mailLink);
-
-// Phone menu: mark the section on screen.
-const dock = [...document.querySelectorAll('.dock a')], spots = dock.map(a => document.querySelector(a.getAttribute('href') === '#top' ? '.hero' : a.getAttribute('href')));
-const mark = () => { let i = 0; spots.forEach((s, k) => { if (s.getBoundingClientRect().top < innerHeight * 0.4) i = k; }); dock.forEach((a, k) => { a.classList.toggle('here', k === i); k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }); };
-let ticking = false; addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; mark(); }); } }, { passive: true }); mark();
