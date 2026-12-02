@@ -59,7 +59,7 @@ function show(s) {
       el('p', { className: 'mut' }, `The whole wallet shows ${usd(s.total)} across ${s.holdings} holdings. We read the top ${s.shownCoins} and check the 10 biggest worth $1 or more, each as if sold alone.`),
       s.exit.unknown > 0 && el('p', { className: 'warn' }, `${s.exit.unknown} coins had no sell price this time and are not counted.`),
       !s.approvalsChecked && el('p', { className: 'warn' }, 'Frozen coins and approvals could not be checked this time.'),
-      !s.transfersChecked && el('p', { className: 'warn' }, 'Incoming coins could not be checked this time.'), guard),
+      !s.transfersChecked && el('p', { className: 'warn' }, 'Incoming coins could not be checked this time.'), s.watchReady === false ? el('p', { className: 'mut' }, '7-day watching is not switched on yet.') : guard),
     el('div', { className: 'card' }, el('div', { className: 'stats' }, stat('In danger', count('DANGER'), count('DANGER') ? 'danger' : ''), stat('To watch', count('WATCH'), count('WATCH') ? 'warn' : ''), stat('Biggest coin', `${biggest}% ${s.coins[0]?.symbol || ''}`),
       stat('Profit on sales', s.pnl ? signed(s.pnl.realized) : 'no data')), s.pnl?.unknownSales > 0 && el('p', { className: 'mut' }, `Not counted: ${usd(s.pnl.unknownSales)} of sales where not every coin has a recorded buy.`)),
     s.bait.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Sent to you, looks like bait'), s.bait.map(b => el('div', { className: 'row' }, el('span', { className: 'tag DANGER' }, 'DANGER'), el('div', {}, el('b', {}, b.symbol || 'Unknown'), el('p', { className: 'addr' }, b.mint), b.flags.map(f => el('p', { className: 'danger' }, f.text))), el('div')))) || '',
@@ -134,4 +134,7 @@ const redraw = coin($('#coin'), () => isDark() ? ['#b2eb76', '#121d0b'] : ['#182
 const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
 $('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}))); try { localStorage.removeItem('bg'); localStorage.removeItem('wallets'); } catch {} $('#out').replaceChildren(); $('#w').value = ''; wallets(); guards(); $('#msg').replaceChildren(el('p', {}, 'Cleared. Your saved wallets and watches are gone.')); };
+// Where watching is off, the page must not promise it.
+call('/api/status').then(st => { if (st.watch) return; document.body.classList.add('nowatch'); $('.lead').textContent = 'Egresso reads your Solana wallet and asks what each coin would really sell for.';
+  $('#watching h2').textContent = '7-day watching is coming'; $('#watching p:not(.mono)').textContent = 'It is not switched on yet. Scans, risk scores and the market work now.'; $('#none').hidden = true; $('#risk p:not(.mono)').textContent = 'Each score adds up on-chain facts you can open and read.'; }).catch(() => {});
 wallets(); guards(); setInterval(() => guards(), 60000); mailLink(); addEventListener('hashchange', mailLink);
