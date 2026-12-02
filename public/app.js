@@ -70,13 +70,17 @@ function show(s) {
 }
 async function scan(wallet) {
   $('#go').disabled = true; $('#msg').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#msg').replaceChildren(el('p', { className: 'mut' }, 'Scanning your coins and asking for real sell prices. This takes about 20 seconds.'));
-  try { show(await call('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet }) })); $('#out').scrollIntoView({ behavior: 'smooth' }); $('#msg').replaceChildren(); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); }
+  try { show(await call('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet }) })); $('#msg').replaceChildren(); $('#out').scrollIntoView({ behavior: 'smooth' }); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); }
   $('#go').disabled = false;
 }
 $('#f').onsubmit = e => { e.preventDefault(); scan($('#w').value.trim()); };
 $('#connect').onclick = async () => {
   const p = window.phantom?.solana || window.solana;
-  if (!p) return $('#msg').replaceChildren(el('p', { className: 'err' }, 'No Solana wallet found in this browser. Paste your address instead.'));
+  if (!p) {
+    const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent), open = phone && location.protocol === 'https:' && el('a', { className: 'btn', href: `https://phantom.app/ul/browse/${encodeURIComponent(location.origin)}?ref=${encodeURIComponent(location.origin)}` }, 'Open in Phantom');
+    $('#msg').replaceChildren(el('p', { className: 'err' }, phone ? 'Phone browsers cannot reach your wallet. Open Egresso inside your wallet app, or paste your address above.' : 'No Solana wallet found in this browser. Paste your address above.'), open || '');
+    return $('#msg').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
   try { const r = await p.connect(); $('#w').value = (r?.publicKey || p.publicKey).toString(); scan($('#w').value); } catch { $('#msg').replaceChildren(el('p', { className: 'err' }, 'Wallet connection was cancelled.')); }
 };
 // Browser alerts work while this page is open.
@@ -138,3 +142,8 @@ $('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/ap
 call('/api/status').then(st => { if (st.watch) return; document.body.classList.add('nowatch'); $('.lead').textContent = 'Egresso reads your Solana wallet and asks what each coin would really sell for.';
   $('#watching h2').textContent = '7-day watching is coming'; $('#watching p:not(.mono)').textContent = 'It is not switched on yet. Scans, risk scores and the market work now.'; $('#none').hidden = true; $('#risk p:not(.mono)').textContent = 'Each score adds up on-chain facts you can open and read.'; }).catch(() => {});
 wallets(); guards(); setInterval(() => guards(), 60000); mailLink(); addEventListener('hashchange', mailLink);
+
+// Phone menu: mark the section on screen.
+const dock = [...document.querySelectorAll('.dock a')], spots = dock.map(a => document.querySelector(a.getAttribute('href') === '#top' ? '.hero' : a.getAttribute('href')));
+const mark = () => { let i = 0; spots.forEach((s, k) => { if (s.getBoundingClientRect().top < innerHeight * 0.4) i = k; }); dock.forEach((a, k) => { a.classList.toggle('here', k === i); k === i ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }); };
+let ticking = false; addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; mark(); }); } }, { passive: true }); mark();
