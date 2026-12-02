@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyze, grade } from '../lib/analyze.mjs';
+const c = (o = {}) => ({ value: 100, exit: { state: 'ok', usd: 99 }, liquidity: 1e6, top10: 20, mintAuth: 'no', freeze: 'no', sellersChecked: true, sellers: [], flags: [], ...o });
+const x = { pools: [{ created: '2025-01-01T00:00:00Z', tx: { buyers: 100, sellers: 100 } }], holdersFirst: 100, holdersLast: 100, dev: 0 };
+test('clean coin', () => { const a = analyze(c(), x); assert.equal(a.score, 0); assert.equal(a.action, 'No on-chain reason to sell'); assert.equal(a.outlook, 'Steady'); assert.equal(a.confidence, 'High'); });
+test('no way out is stuck, not a sell call', () => { const a = analyze(c({ exit: { state: 'none' } }), x); assert.equal(a.action, 'Stuck'); assert.equal(a.level, 'High'); });
+test('an outage makes no call', () => { const a = analyze(c({ exit: { state: 'unknown' } }), x); assert.equal(a.action, 'Check again'); assert.equal(a.confidence, 'Low'); });
+test('missing data is never called fine', () => { const a = analyze(c({ liquidity: null, top10: null, mintAuth: null, freeze: null, sellersChecked: false })); assert.equal(a.action, 'Not enough data'); assert.equal(a.outlook, 'Unclear'); });
+test('selling pressure', () => { const a = analyze(c({ sellers: [{}, {}] }), { ...x, holdersLast: 90 }); assert.equal(a.outlook, 'Weaker'); assert.equal(a.action, 'Watch closely'); });
+test('stacked risk', () => { const a = analyze(c({ exit: { state: 'ok', usd: 40 }, liquidity: 5000, top10: 90 }), x); assert.equal(a.level, 'Extreme'); assert.equal(a.action, 'Consider exiting'); });
+test('stablecoins are judged on price and exit', () => { const o = { coingeckoId: 'usd1', symbol: 'USD1', price: 1, mintAuth: 'yes', freeze: 'yes', top10: 90, sellers: [{}] }; assert.equal(analyze(c(o), x).score, 0); assert.equal(analyze(c({ ...o, price: 0.9 }), x).score, 50); assert.ok(analyze(c({ ...o, coingeckoId: null }), x).score > 30); });
+test('grading',() => { assert.equal(grade({ price: 1, outlook: 'Weaker' }, 0.9).right, true); assert.equal(grade({ price: 1, outlook: 'Stronger' }, 1.01).right, false); assert.equal(grade({ price: 1, outlook: 'Unclear' }, 2), null); });

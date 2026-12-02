@@ -14,14 +14,21 @@ const ids = () => { try { return JSON.parse(localStorage.getItem('bg') || '[]');
 const keep = v => { try { localStorage.setItem('bg', JSON.stringify(v)); } catch {} };
 
 const shareOf = c => c.exit?.state === 'none' || c.flags.some(f => f.key === 'frozen') ? 0 : c.exit?.state === 'ok' && c.value > 0 ? c.exit.usd / c.value : null;
+function risk(c) {
+  const a = c.analysis; if (!a) return null;
+  const tone = a.level === 'Low' ? 'OK' : a.level === 'Medium' ? 'WATCH' : 'DANGER', bar = el('div', { className: 'rbar ' + tone }); bar.append(el('i')); bar.firstChild.style.width = Math.max(3, a.score) + '%';
+  return el('div', { className: 'risk' }, el('p', { className: 'rtop' }, el('span', {}, 'Risk ', el('b', { className: tone }, `${a.score}/100 ${a.level}`)), el('span', { className: 'mut' }, `${a.confidence} confidence`)), bar,
+    el('p', { className: 'call' }, el('b', {}, a.action), el('span', {}, a.reason)), el('p', {}, '24h outlook: ', el('b', {}, a.outlook)),
+    el('details', {}, el('summary', {}, 'Why, from on-chain data'), el('ul', {}, a.why.map(w => el('li', {}, el('b', {}, w.points ? '+' + w.points : '0'), el('span', {}, w.text, ' ', el('em', {}, w.source)))), a.signs.map(t => el('li', {}, el('b', {}, '~'), el('span', {}, t, ' ', el('em', {}, 'CoinGecko'))))), a.missing.length > 0 && el('p', { className: 'mut' }, 'No data on: ' + a.missing.join(', ') + '.')));
+}
 function coinCard(c) {
-  const share = shareOf(c), state = c.deep || c.flags.length ? c.status : 'UNCHECKED';
+  const share = shareOf(c), state = c.analysis ? { Low: 'OK', Medium: 'WATCH' }[c.analysis.level] || 'DANGER' : c.deep || c.flags.length ? c.status : 'UNCHECKED';
   const says = share === null ? 'Exit not checked' : share === 0 ? 'No way out right now' : `You could get ${usd(c.exit.usd)} out`;
   return el('div', { className: 'coin' }, gauge(share, says), el('div', {}, el('div', { className: 'head' }, el('b', {}, c.symbol || 'Unknown'), el('span', {}, usd(c.value))),
-    el('p', { className: 'tag ' + state }, says), c.flags.map(f => el('p', { className: f.level }, f.text)),
+    el('p', { className: 'tag ' + state }, says), risk(c) || c.flags.map(f => el('p', { className: f.level }, f.text)),
     c.pnl && c.mint !== USDC && el('p', { className: 'mut' }, c.pnl.known ? `Sales so far: ${signed(c.pnl.realized)}.${c.pnl.unrealized === null ? '' : ` Still held: ${signed(c.pnl.unrealized)}.`}` : 'Profit unknown: not every coin has a recorded buy.'),
     c.deep && !c.sellersChecked && el('p', { className: 'mut' }, 'Big sellers could not be checked.'),
-    c.status !== 'OK' && c.deep && c.exit?.state === 'ok' && el('p', {}, el('a', { href: 'https://jup.ag/swap?' + new URLSearchParams({ sell: c.native ? SOL : c.mint, buy: USDC }), target: '_blank', rel: 'noopener noreferrer' }, 'Open on Jupiter to sell'))));
+    (c.analysis ? c.analysis.score >= 25 : c.status !== 'OK') && c.deep && c.exit?.state === 'ok' && el('p', {}, el('a', { href: 'https://jup.ag/swap?' + new URLSearchParams({ sell: c.native ? SOL : c.mint, buy: USDC }), target: '_blank', rel: 'noopener noreferrer' }, 'Open on Jupiter to sell'))));
 }
 // Saved wallets stay in this browser only.
 const saved = () => { try { return JSON.parse(localStorage.getItem('wallets') || '[]'); } catch { return []; } };
@@ -56,6 +63,7 @@ function show(s) {
     el('div', { className: 'card' }, el('div', { className: 'stats' }, stat('In danger', count('DANGER'), count('DANGER') ? 'danger' : ''), stat('To watch', count('WATCH'), count('WATCH') ? 'warn' : ''), stat('Biggest coin', `${biggest}% ${s.coins[0]?.symbol || ''}`),
       stat('Profit on sales', s.pnl ? signed(s.pnl.realized) : 'no data')), s.pnl?.unknownSales > 0 && el('p', { className: 'mut' }, `Not counted: ${usd(s.pnl.unknownSales)} of sales where not every coin has a recorded buy.`)),
     s.bait.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Sent to you, looks like bait'), s.bait.map(b => el('div', { className: 'row' }, el('span', { className: 'tag DANGER' }, 'DANGER'), el('div', {}, el('b', {}, b.symbol || 'Unknown'), el('p', { className: 'addr' }, b.mint), b.flags.map(f => el('p', { className: 'danger' }, f.text))), el('div')))) || '',
+    el('p', { className: 'mut' }, 'Risk scores, outlooks and suggested actions are Egresso\'s own rules on live on-chain data. They are not financial advice, and an outlook is a guess about direction, not a price target.'),
     el('p', { className: 'mut' }, 'Powered by ', el('a', { href: 'https://www.coingecko.com/en/api/' }, 'Coingecko API')),
     el('div', { className: 'block' }, el('h2', { className: 'title' }, 'Your exits'), coins.length ? el('div', { className: 'coins' }, coins.sort((a, b) => ['DANGER', 'WATCH', 'OK'].indexOf(a.status) - ['DANGER', 'WATCH', 'OK'].indexOf(b.status)).map(coinCard)) : el('p', {}, 'No coins worth $1 or more.')),
     s.activity.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Latest moves'), s.activity.map(a => el('div', { className: 'log' }, el('time', {}, new Date(a.at).toLocaleDateString()), el('span', { className: a.flagged ? 'danger' : '' }, `${a.dir === 'in' ? 'Received' : 'Sent'} ${a.amount === null ? '' : a.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${a.symbol || 'unknown coin'} ${a.dir === 'in' ? 'from' : 'to'} ${short(a.other)}${a.flagged ? ' (suspicious name)' : ''}`)))) || '');
@@ -90,6 +98,8 @@ async function guards() {
     return el('div', { className: 'card' }, el('h2', {}, 'Watch log'), el('p', { className: 'addr' }, g.wallet),
       el('p', { className: 'mut' }, `${g.checks} checks so far, last at ${new Date(g.checkedAt).toLocaleTimeString()}. Ends ${new Date(g.until).toLocaleString()}.`),
       r.start !== null && el('div', { className: 'stats' }, stat('Last 24 hours', signed(r.now - r.start)), stat('Low / high', `${usd(r.low)} / ${usd(r.high)}`), stat('Dangers, 24h', r.danger, r.danger ? 'danger' : ''), stat('Warnings, 24h', r.warn, r.warn ? 'warn' : '')), line(r.points),
+      g.calls.length > 0 && (() => { const done = g.calls.filter(k => k.result && !k.result.missed), right = done.filter(k => k.result.right).length; return el('div', { className: 'calls' }, el('h3', {}, done.length ? `Predictions: ${right} of ${done.length} right` : `Predictions: ${g.calls.length} made, none old enough to check`),
+        g.calls.slice(0, 8).map(k => el('div', { className: 'log' }, el('time', {}, new Date(k.at).toLocaleString()), el('span', {}, `${k.symbol}: ${k.outlook}, risk ${k.score}. `, k.result ? k.result.missed ? 'Could not be checked.' : el('b', { className: k.result.right ? 'OK' : 'danger' }, `${k.result.right ? 'Right' : 'Wrong'}: ${(k.result.move * 100).toFixed(1)}% after a day`) : el('span', { className: 'mut' }, 'Checked after 24 hours'))))); })(),
       g.error && el('p', { className: 'warn' }, `Last check failed: ${g.error} Showing the last good result.`),
       g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleString()), el('span', { className: l.level }, l.text))), el('div', { className: 'act' }, more, bell, stop));
   }));
