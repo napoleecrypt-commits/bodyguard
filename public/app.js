@@ -1,3 +1,4 @@
+import { start } from '/shader.js';
 const $ = s => document.querySelector(s);
 // Coin names are written by strangers, so everything goes in as text, never as HTML.
 function el(tag, p = {}, ...kids) { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; }
@@ -30,13 +31,13 @@ function wallets() {
 function line(points) {
   if (points.length < 2) return null;
   const v = points.map(p => p[1]), lo = Math.min(...v), hi = Math.max(...v), ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'polyline');
-  svg.setAttribute('viewBox', '0 0 600 70'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Wallet value over the guard');
+  svg.setAttribute('viewBox', '0 0 600 70'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Wallet value while watching');
   p.setAttribute('points', v.map((y, i) => `${i / (v.length - 1) * 600},${hi === lo ? 35 : 66 - (y - lo) / (hi - lo) * 62}`).join(' ')); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2'); svg.append(p); return svg;
 }
 function show(s) {
   save([{ wallet: s.wallet, total: s.total }, ...saved().filter(w => w.wallet !== s.wallet)].slice(0, 10)); wallets();
   const count = k => s.coins.filter(c => c.status === k && (c.deep || c.flags.length)).length, biggest = s.coins[0] && s.total > 0 ? Math.round(s.coins[0].value / s.total * 100) : 0;
-  const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Guard this wallet for 24 hours');
+  const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Watch my coins for 7 days');
   guard.onclick = async () => { guard.disabled = true; try { const g = await call('/api/guard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: s.wallet }) }); keep([g.id, ...ids()].slice(0, 10)); await guards(); $('#guards').scrollIntoView({ behavior: 'smooth' }); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); } guard.disabled = false; };
   $('#out').replaceChildren(
     el('div', { className: 'card' }, el('p', { className: 'addr' }, s.wallet), el('div', { className: 'two' },
@@ -53,8 +54,8 @@ function show(s) {
     s.activity.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Latest moves'), s.activity.map(a => el('div', { className: 'log' }, el('time', {}, new Date(a.at).toLocaleDateString()), el('span', { className: a.flagged ? 'danger' : '' }, `${a.dir === 'in' ? 'Received' : 'Sent'} ${a.amount === null ? '' : a.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${a.symbol || 'unknown coin'} ${a.dir === 'in' ? 'from' : 'to'} ${short(a.other)}${a.flagged ? ' (suspicious name)' : ''}`)))) || '');
 }
 async function scan(wallet) {
-  $('#go').disabled = true; $('#msg').replaceChildren(el('p', { className: 'mut' }, 'Scanning your coins and asking for real sell prices. This takes about 20 seconds.'));
-  try { show(await call('/api/scan?' + new URLSearchParams({ wallet }))); $('#msg').replaceChildren(); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); }
+  $('#go').disabled = true; $('#msg').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#msg').replaceChildren(el('p', { className: 'mut' }, 'Scanning your coins and asking for real sell prices. This takes about 20 seconds.'));
+  try { show(await call('/api/scan?' + new URLSearchParams({ wallet }))); $('#out').scrollIntoView({ behavior: 'smooth' }); $('#msg').replaceChildren(); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); }
   $('#go').disabled = false;
 }
 $('#f').onsubmit = e => { e.preventDefault(); scan($('#w').value.trim()); };
@@ -76,15 +77,18 @@ async function guards() {
   const cards = await Promise.all(ids().map(async id => {
     let g; try { g = await call('/api/guard?id=' + id); } catch (e) { if (e.status === 404) keep(ids().filter(x => x !== id)); return null; }
     live.push(g);
-    const r = g.recap, more = el('button', { className: 'ghost' }, 'Keep guarding 24 more hours'); more.onclick = async () => { await call('/api/guard?id=' + id, { method: 'PUT' }).catch(() => {}); guards(); };
+    const r = g.recap, more = el('button', { className: 'ghost' }, 'Watch 7 more days from now'); more.onclick = async () => { await call('/api/guard?id=' + id, { method: 'PUT' }).catch(() => {}); guards(); };
     const bell = 'Notification' in window && Notification.permission === 'default' && el('button', { className: 'ghost' }, 'Turn on browser alerts'); if (bell) bell.onclick = async () => { await Notification.requestPermission(); guards(); };
-    const stop = el('button', { className: 'ghost' }, 'Stop guarding'); stop.onclick = async () => { await call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}); keep(ids().filter(x => x !== id)); guards(); };
-    return el('div', { className: 'card' }, el('h2', {}, 'Guard log'), el('p', { className: 'addr' }, g.wallet),
+    const stop = el('button', { className: 'ghost' }, 'Stop watching'); stop.onclick = async () => { await call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}); keep(ids().filter(x => x !== id)); guards(); };
+    return el('div', { className: 'card' }, el('h2', {}, 'Watch log'), el('p', { className: 'addr' }, g.wallet),
       el('p', { className: 'mut' }, `${g.checks} checks so far, last at ${new Date(g.checkedAt).toLocaleTimeString()}. Ends ${new Date(g.until).toLocaleString()}.`),
-      r.start !== null && el('div', { className: 'stats' }, stat('Since first check', signed(r.now - r.start)), stat('Low / high', `${usd(r.low)} / ${usd(r.high)}`), stat('Dangers logged', r.danger, r.danger ? 'danger' : ''), stat('Warnings logged', r.warn, r.warn ? 'warn' : '')), line(r.points),
+      r.start !== null && el('div', { className: 'stats' }, stat('Last 24 hours', signed(r.now - r.start)), stat('Low / high', `${usd(r.low)} / ${usd(r.high)}`), stat('Dangers, 24h', r.danger, r.danger ? 'danger' : ''), stat('Warnings, 24h', r.warn, r.warn ? 'warn' : '')), line(r.points),
       g.error && el('p', { className: 'warn' }, `Last check failed: ${g.error} Showing the last good result.`),
-      g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleTimeString()), el('span', { className: l.level }, l.text))), el('div', { className: 'act' }, more, bell, stop));
+      g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleString()), el('span', { className: l.level }, l.text))), el('div', { className: 'act' }, more, bell, stop));
   }));
-  $('#guards').replaceChildren(...cards.filter(Boolean)); alertNew(live);
+  $('#guards').replaceChildren(...cards.filter(Boolean)); $('#none').hidden = live.length > 0; alertNew(live);
 }
+const root = document.documentElement, isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+const redraw = start($('#bg'), isDark), label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
+$('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
 wallets(); guards(); setInterval(guards, 60000);

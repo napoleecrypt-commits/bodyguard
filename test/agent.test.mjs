@@ -16,7 +16,8 @@ test('logs a change once, notes recovery, survives outages, expires', async () =
   next = null; await a.round(); assert.equal(g.error, 'down'); assert.equal(g.log.length, 2);
   next = snap([coin()]); await a.round(); assert.match(g.log[0].text, /warning is gone/); assert.equal(g.error, null);
   next = snap([coin()], { total: 50 }); await a.round(); assert.match(g.log[0].text, /moved from/);
-  t += 9e7; await a.round(); assert.equal(a.guards.size, 0);
+  t += 9e7; await a.round(); assert.equal(a.guards.size, 1);
+  t += 6e8; await a.round(); assert.equal(a.guards.size, 0);
 });
 test('full agent refuses politely', async () => {
   const a = new Agent({ scan: async () => snap([coin()]), store: { save: async () => {} }, max: 1 });

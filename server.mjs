@@ -35,18 +35,18 @@ async function api(req, url) {
       let b; try { b = JSON.parse(s); } catch { throw new ApiError(400, 'Bad request.'); }
       try { return view(await agent.add(b.wallet, await scanOnce(b.wallet))); } catch (e) { if (e.full) throw new ApiError(429, e.message); throw e; }
     }
-    const g = agent.guards.get(q.get('id')); if (!g) throw new ApiError(404, 'That guard has ended.');
+    const g = agent.guards.get(q.get('id')); if (!g) throw new ApiError(404, 'That watch has ended.');
     if (req.method === 'PUT') return view(await agent.renew(g.id));
     if (req.method === 'DELETE') { await agent.remove(g.id); return { ok: true }; }
     if (req.method === 'GET') return view(g);
   }
   throw new ApiError(404, 'Not found.');
 }
-const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
+const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/shader.js': ['shader.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
 const PORT = process.env.PORT || 4321;
 http.createServer(async (req, res) => {
   const send = (status, type, body) => res.writeHead(status, { 'content-type': type + '; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
-    'content-security-policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" }).end(body);
+    'content-security-policy': "default-src 'self'; frame-ancestors 'none'; img-src 'self' data:; base-uri 'none'; form-action 'self'" }).end(body);
   try {
     const url = new URL(req.url, 'http://x');
     const f = req.method === 'GET' && FILES[url.pathname];
