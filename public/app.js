@@ -53,12 +53,13 @@ function show(s) {
     el('div', { className: 'card' }, el('div', { className: 'stats' }, stat('In danger', count('DANGER'), count('DANGER') ? 'danger' : ''), stat('To watch', count('WATCH'), count('WATCH') ? 'warn' : ''), stat('Biggest coin', `${biggest}% ${s.coins[0]?.symbol || ''}`),
       stat('Profit on sales', s.pnl ? signed(s.pnl.realized) : 'no data')), s.pnl?.unknownSales > 0 && el('p', { className: 'mut' }, `Not counted: ${usd(s.pnl.unknownSales)} of sales where not every coin has a recorded buy.`)),
     s.bait.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Sent to you, looks like bait'), s.bait.map(b => el('div', { className: 'row' }, el('span', { className: 'tag DANGER' }, 'DANGER'), el('div', {}, el('b', {}, b.symbol || 'Unknown'), el('p', { className: 'addr' }, b.mint), b.flags.map(f => el('p', { className: 'danger' }, f.text))), el('div')))) || '',
+    el('p', { className: 'mut' }, 'Powered by ', el('a', { href: 'https://www.coingecko.com/en/api/' }, 'Coingecko API')),
     el('div', { className: 'block' }, el('h2', { className: 'title' }, 'Your exits'), coins.length ? el('div', { className: 'coins' }, coins.sort((a, b) => ['DANGER', 'WATCH', 'OK'].indexOf(a.status) - ['DANGER', 'WATCH', 'OK'].indexOf(b.status)).map(coinCard)) : el('p', {}, 'No coins worth $1 or more.')),
     s.activity.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Latest moves'), s.activity.map(a => el('div', { className: 'log' }, el('time', {}, new Date(a.at).toLocaleDateString()), el('span', { className: a.flagged ? 'danger' : '' }, `${a.dir === 'in' ? 'Received' : 'Sent'} ${a.amount === null ? '' : a.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${a.symbol || 'unknown coin'} ${a.dir === 'in' ? 'from' : 'to'} ${short(a.other)}${a.flagged ? ' (suspicious name)' : ''}`)))) || '');
 }
 async function scan(wallet) {
   $('#go').disabled = true; $('#msg').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#msg').replaceChildren(el('p', { className: 'mut' }, 'Scanning your coins and asking for real sell prices. This takes about 20 seconds.'));
-  try { show(await call('/api/scan?' + new URLSearchParams({ wallet }))); $('#out').scrollIntoView({ behavior: 'smooth' }); $('#msg').replaceChildren(); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); }
+  try { show(await call('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet }) })); $('#out').scrollIntoView({ behavior: 'smooth' }); $('#msg').replaceChildren(); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); }
   $('#go').disabled = false;
 }
 $('#f').onsubmit = e => { e.preventDefault(); scan($('#w').value.trim()); };
@@ -97,4 +98,5 @@ const root = document.documentElement, isDark = () => root.dataset.theme ? root.
 const redraw = coin($('#coin'), () => isDark() ? ['#e9cfa4', '#231810'] : ['#4a2f1f', '#f8f0e1']);
 const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
+$('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}))); try { localStorage.removeItem('bg'); localStorage.removeItem('wallets'); } catch {} $('#out').replaceChildren(); $('#w').value = ''; wallets(); guards(); $('#msg').replaceChildren(el('p', {}, 'Cleared. Your saved wallets and watches are gone.')); };
 wallets(); guards(); setInterval(guards, 60000);

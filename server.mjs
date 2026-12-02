@@ -23,16 +23,19 @@ const hits = new Map(); setInterval(() => hits.clear(), 60000).unref();
 function limit(ip, kind, max) { const k = ip + kind, c = (hits.get(k) || 0) + 1; hits.set(k, c); if (c > max) throw new ApiError(429, 'Too many requests. Wait a minute.'); }
 const view = g => ({ id: g.id, wallet: g.wallet, started: g.started, until: g.until, checks: g.checks, checkedAt: g.checkedAt, error: g.error, total: g.memory.total, log: g.log, recap: recap(g, Date.now()) });
 
+async function body(req) {
+  if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new ApiError(415, 'Send JSON.');
+  let s = ''; for await (const c of req) { s += c; if (s.length > 1000) throw new ApiError(413, 'Too much data.'); }
+  try { return JSON.parse(s) || {}; } catch { throw new ApiError(400, 'Bad request.'); }
+}
 async function api(req, url) {
   const ip = req.socket.remoteAddress, q = url.searchParams;
-  if (url.pathname === '/api/scan' && req.method === 'GET') { limit(ip, 's', 6); return scanOnce(q.get('wallet')); }
+  if (url.pathname === '/api/scan' && req.method === 'POST') { limit(ip, 's', 6); return scanOnce((await body(req)).wallet); }
   if (url.pathname === '/api/guard') {
     limit(ip, 'g', 60);
     if (req.method === 'POST') {
       limit(ip, 'n', 5);
-      if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new ApiError(415, 'Send JSON.');
-      let s = ''; for await (const c of req) { s += c; if (s.length > 1000) throw new ApiError(413, 'Too much data.'); }
-      let b; try { b = JSON.parse(s); } catch { throw new ApiError(400, 'Bad request.'); }
+      const b = await body(req);
       try { return view(await agent.add(b.wallet, await scanOnce(b.wallet))); } catch (e) { if (e.full) throw new ApiError(429, e.message); throw e; }
     }
     const g = agent.guards.get(q.get('id')); if (!g) throw new ApiError(404, 'That watch has ended.');
@@ -42,10 +45,10 @@ async function api(req, url) {
   }
   throw new ApiError(404, 'Not found.');
 }
-const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/doors.js': ['doors.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/mark.svg': ['mark.svg', 'image/svg+xml'], '/coin.js': ['coin.js', 'text/javascript'], '/mark-cream.svg': ['mark-cream.svg', 'image/svg+xml'], '/archivo.woff2': ['archivo.woff2', 'font/woff2'], '/solana.svg': ['solana.svg', 'image/svg+xml'], '/style.css': ['style.css', 'text/css'] };
+const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/doors.js': ['doors.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/coingecko.svg': ['coingecko.svg', 'image/svg+xml'], '/mark.svg': ['mark.svg', 'image/svg+xml'], '/coin.js': ['coin.js', 'text/javascript'], '/mark-cream.svg': ['mark-cream.svg', 'image/svg+xml'], '/archivo.woff2': ['archivo.woff2', 'font/woff2'], '/solana.svg': ['solana.svg', 'image/svg+xml'], '/style.css': ['style.css', 'text/css'] };
 const PORT = process.env.PORT || 4321;
 http.createServer(async (req, res) => {
-  const send = (status, type, body) => res.writeHead(status, { 'content-type': type + '; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
+  const send = (status, type, body) => res.writeHead(status, { 'content-type': type + '; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': type === 'application/json' ? 'no-store, private' : 'no-cache', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
     'content-security-policy': "default-src 'self'; frame-ancestors 'none'; img-src 'self' data:; base-uri 'none'; form-action 'self'" }).end(body);
   try {
     const url = new URL(req.url, 'http://x');
