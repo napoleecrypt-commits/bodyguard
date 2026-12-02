@@ -10,7 +10,7 @@ npm test
 ```
 
 ## How Coingecko API is used
-Wallet balances, wallet transfers, token info, top holders and token trades drive every scan and alert. Matching large trades with top holders shows who is selling.
+Wallet balances, wallet transfers, token info, top holders and token trades drive every scan and alert. The Market section uses coin markets, trending Solana pools, coin data and news. Matching large trades with top holders shows who is selling.
 
 ## How Solana is used
 Wallet coins, approvals and frozen accounts are read from Solana, with an optional wallet connection for your address. Sell values are live Solana swap quotes from Jupiter.

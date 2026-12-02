@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 if (existsSync(new URL('.env', import.meta.url))) process.loadEnvFile(new URL('.env', import.meta.url));
 const { scan } = await import('./lib/scan.mjs');
 const { ApiError, ADDRESS } = await import('./lib/sources.mjs');
+const { market, coin } = await import('./lib/market.mjs');
 const { Agent, recap } = await import('./lib/agent.mjs');
 const agent = new Agent({ scan }); await agent.load(); agent.start();
 
@@ -31,6 +32,8 @@ async function body(req) {
 async function api(req, url) {
   const ip = req.socket.remoteAddress, q = url.searchParams;
   if (url.pathname === '/api/scan' && req.method === 'POST') { limit(ip, 's', 6); return scanOnce((await body(req)).wallet); }
+  if (url.pathname === '/api/market' && req.method === 'GET') { limit(ip, 'm', 30); return market(); }
+  if (url.pathname === '/api/coin' && req.method === 'GET') { limit(ip, 'c', 10); return coin(q.get('id')); }
   if (url.pathname === '/api/guard') {
     limit(ip, 'g', 60);
     if (req.method === 'POST') {
@@ -45,11 +48,11 @@ async function api(req, url) {
   }
   throw new ApiError(404, 'Not found.');
 }
-const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/gauge.js': ['gauge.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/coingecko.svg': ['coingecko.svg', 'image/svg+xml'], '/cgapi-dark.svg': ['cgapi-dark.svg', 'image/svg+xml'], '/cgapi-light.svg': ['cgapi-light.svg', 'image/svg+xml'], '/jupiter.svg': ['jupiter.svg', 'image/svg+xml'], '/mark.svg': ['mark.svg', 'image/svg+xml'], '/coin.js': ['coin.js', 'text/javascript'], '/mark-light.svg': ['mark-light.svg', 'image/svg+xml'], '/archivo.woff2': ['archivo.woff2', 'font/woff2'], '/solana.svg': ['solana.svg', 'image/svg+xml'], '/style.css': ['style.css', 'text/css'] };
+const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/market.js': ['market.js', 'text/javascript'], '/gauge.js': ['gauge.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/coingecko.svg': ['coingecko.svg', 'image/svg+xml'], '/cgapi-dark.svg': ['cgapi-dark.svg', 'image/svg+xml'], '/cgapi-light.svg': ['cgapi-light.svg', 'image/svg+xml'], '/jupiter.svg': ['jupiter.svg', 'image/svg+xml'], '/mark.svg': ['mark.svg', 'image/svg+xml'], '/coin.js': ['coin.js', 'text/javascript'], '/mark-light.svg': ['mark-light.svg', 'image/svg+xml'], '/archivo.woff2': ['archivo.woff2', 'font/woff2'], '/solana.svg': ['solana.svg', 'image/svg+xml'], '/style.css': ['style.css', 'text/css'] };
 const PORT = process.env.PORT || 4321;
 http.createServer(async (req, res) => {
   const send = (status, type, body) => res.writeHead(status, { 'content-type': type + '; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': type === 'application/json' ? 'no-store, private' : 'no-cache', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
-    'content-security-policy': "default-src 'self'; frame-ancestors 'none'; img-src 'self' data:; base-uri 'none'; form-action 'self'" }).end(body);
+    'content-security-policy': "default-src 'self'; frame-ancestors 'none'; img-src 'self' data: https://coin-images.coingecko.com https://assets.coingecko.com; base-uri 'none'; form-action 'self'" }).end(body);
   try {
     const url = new URL(req.url, 'http://x');
     const f = req.method === 'GET' && FILES[url.pathname];

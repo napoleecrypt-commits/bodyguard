@@ -1,4 +1,5 @@
 import { gauge, curve } from '/gauge.js';
+import { startMarket } from '/market.js';
 import { coin } from '/coin.js';
 const $ = s => document.querySelector(s);
 // Coin names are written by strangers, so everything goes in as text, never as HTML.
@@ -37,7 +38,9 @@ function line(points) {
   svg.setAttribute('viewBox', '0 0 600 70'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('class', 'line'); svg.setAttribute('aria-label', 'Wallet value while watching');
   p.setAttribute('points', v.map((y, i) => `${i / (v.length - 1) * 600},${hi === lo ? 35 : 66 - (y - lo) / (hi - lo) * 62}`).join(' ')); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2'); svg.append(p); return svg;
 }
+let heldIds = new Set();
 function show(s) {
+  heldIds = new Set(s.coins.map(c => c.coingeckoId).filter(Boolean)); dispatchEvent(new Event('held'));
   save([{ wallet: s.wallet, total: s.total }, ...saved().filter(w => w.wallet !== s.wallet)].slice(0, 10)); wallets();
   const count = k => s.coins.filter(c => c.status === k && (c.deep || c.flags.length)).length, biggest = s.coins[0] && s.total > 0 ? Math.round(s.coins[0].value / s.total * 100) : 0;
   const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Watch my exits for 7 days');
@@ -94,6 +97,7 @@ async function guards() {
 }
 $('#try').onclick = () => { $('#w').value = 'AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51'; scan($('#w').value); };
 curve($('#demo'), usd);
+startMarket({ el, usd, call, gauge, stat, held: () => heldIds });
 const root = document.documentElement, isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 const redraw = coin($('#coin'), () => isDark() ? ['#b2eb76', '#121d0b'] : ['#18280e', '#f4faed']);
 const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
