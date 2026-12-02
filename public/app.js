@@ -71,7 +71,7 @@ let seen = null;
 function alertNew(list) {
   const last = Math.max(0, ...list.flatMap(g => g.log.map(l => l.at)));
   if (seen !== null && 'Notification' in window && Notification.permission === 'granted')
-    for (const g of list) for (const l of g.log.filter(l => l.at > seen && l.level !== 'info').slice(0, 3)) new Notification('Fire Exit: ' + short(g.wallet), { body: l.text });
+    for (const g of list) for (const l of g.log.filter(l => l.at > seen && l.level !== 'info').slice(0, 3)) new Notification('Egresso: ' + short(g.wallet), { body: l.text });
   seen = Math.max(seen ?? 0, last);
 }
 async function guards() {

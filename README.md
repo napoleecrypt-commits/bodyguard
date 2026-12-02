@@ -1,4 +1,4 @@
-# Fire Exit
+# Egresso
 An agent that watches a Solana wallet. It scans your coins, shows what they would really sell for, and keeps checking for big holders selling, suspicious coins and exits closing. It logs only what changed, watches for 7 days, keeps a 24-hour recap, and shows profit where every sale has a recorded buy. Saved wallets stay in your browser. It never asks you to sign anything.
 
 ## Setup
@@ -15,4 +15,4 @@ Wallet balances, wallet transfers, token info, top holders and token trades driv
 ## How Solana is used
 Wallet coins, approvals and frozen accounts are read from Solana, with an optional wallet connection for your address. Sell values are live Solana swap quotes from Jupiter.
 
-Warnings and sell values are Fire Exit's own estimates, not CoinGecko fields.
+Warnings and sell values are Egresso's own estimates, not CoinGecko fields.

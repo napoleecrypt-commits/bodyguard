@@ -42,7 +42,7 @@ async function api(req, url) {
   }
   throw new ApiError(404, 'Not found.');
 }
-const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/doors.js': ['doors.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/archivo.woff2': ['archivo.woff2', 'font/woff2'], '/solana.svg': ['solana.svg', 'image/svg+xml'], '/style.css': ['style.css', 'text/css'] };
+const FILES = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.js': ['theme.js', 'text/javascript'], '/doors.js': ['doors.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/mark-cream.svg': ['mark-cream.svg', 'image/svg+xml'], '/archivo.woff2': ['archivo.woff2', 'font/woff2'], '/solana.svg': ['solana.svg', 'image/svg+xml'], '/style.css': ['style.css', 'text/css'] };
 const PORT = process.env.PORT || 4321;
 http.createServer(async (req, res) => {
   const send = (status, type, body) => res.writeHead(status, { 'content-type': type + '; charset=utf-8', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
@@ -56,4 +56,4 @@ http.createServer(async (req, res) => {
     if (!(e instanceof ApiError)) console.error(e);
     send(e instanceof ApiError ? e.status : 500, 'application/json', JSON.stringify({ error: e instanceof ApiError ? e.message : 'Something broke on our side.' }));
   }
-}).listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`Fire Exit on http://localhost:${PORT}`));
+}).listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`Egresso on http://localhost:${PORT}`));
