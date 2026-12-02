@@ -2,6 +2,10 @@ const $ = s => document.querySelector(s);
 // Coin names are written by strangers, so everything goes in as text, never as HTML.
 function el(tag, p = {}, ...kids) { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; }
 const usd = v => v === null || v === undefined ? 'no price' : v > 0 && v < 0.01 ? 'under $0.01' : '$' + v.toLocaleString('en-US', { maximumFractionDigits: v < 1000 ? 2 : 0 });
+const signed = v => v === null ? 'unknown' : (v < 0 ? '-' : '+') + usd(Math.abs(v));
+const SOL = 'So11111111111111111111111111111111111111112', USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const short = a => a ? a.slice(0, 4) + '…' + a.slice(-4) : 'unknown';
+const stat = (k, v, c = '') => el('div', {}, el('span', { className: 'mut' }, k), el('b', { className: c }, v));
 async function call(path, opt) { let r; try { r = await fetch(path, opt); } catch { throw new Error('No connection. Try again.'); } const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error), { status: r.status }); return j; }
 const ids = () => { try { return JSON.parse(localStorage.getItem('bg') || '[]'); } catch { return []; } };
 const keep = v => { try { localStorage.setItem('bg', JSON.stringify(v)); } catch {} };
@@ -10,10 +14,28 @@ function row(c) {
   const state = c.deep || c.flags.length ? c.status : 'UNCHECKED';
   const sell = !c.deep ? null : c.exit?.state === 'ok' ? 'sells for ' + usd(c.exit.usd) : c.exit?.state === 'none' ? 'no sell route' : 'sell price unknown';
   return el('div', { className: 'row' }, el('span', { className: 'tag ' + state }, state === 'UNCHECKED' ? 'Not checked' : state),
-    el('div', {}, el('b', {}, c.symbol || 'Unknown'), c.flags.map(f => el('p', { className: f.level }, f.text)), c.deep && !c.sellersChecked && el('p', { className: 'mut' }, 'Big sellers could not be checked.')),
+    el('div', {}, el('b', {}, c.symbol || 'Unknown'), c.flags.map(f => el('p', { className: f.level }, f.text)), c.pnl && c.mint !== USDC && el('p', { className: 'mut' }, c.pnl.known ? `Made or lost on sales so far: ${signed(c.pnl.realized)}. ${c.pnl.unrealized === null ? '' : `On what you still hold: ${signed(c.pnl.unrealized)}.`}` : 'Profit unknown: not every coin has a recorded buy.'),
+      c.status !== 'OK' && c.deep && c.exit?.state === 'ok' && el('a', { href: 'https://jup.ag/swap?' + new URLSearchParams({ sell: c.native ? SOL : c.mint, buy: USDC }), target: '_blank', rel: 'noopener noreferrer' }, 'Open on Jupiter to sell'), c.deep && !c.sellersChecked && el('p', { className: 'mut' }, 'Big sellers could not be checked.')),
     el('div', { className: 'num' }, usd(c.value), el('div', { className: 'mut' }, sell)));
 }
+// Saved wallets stay in this browser only.
+const saved = () => { try { return JSON.parse(localStorage.getItem('wallets') || '[]'); } catch { return []; } };
+const save = v => { try { localStorage.setItem('wallets', JSON.stringify(v)); } catch {} };
+function wallets() {
+  const list = saved(); if (!list.length) return $('#wallets').replaceChildren();
+  $('#wallets').replaceChildren(el('div', { className: 'card' }, el('h2', {}, `My wallets: ${usd(list.reduce((s, w) => s + w.total, 0))}`), el('p', { className: 'mut' }, 'Added up from each wallet\'s last scan on this browser.'),
+    el('div', { className: 'chips' }, list.map(w => { const open = el('button', { className: 'ghost' }, `${short(w.wallet)} ${usd(w.total)}`); open.onclick = () => { $('#w').value = w.wallet; scan(w.wallet); };
+      const rm = el('button', { className: 'ghost', ariaLabel: 'Remove ' + short(w.wallet) }, '×'); rm.onclick = () => { save(saved().filter(x => x.wallet !== w.wallet)); wallets(); }; return el('span', {}, open, rm); }))));
+}
+function line(points) {
+  if (points.length < 2) return null;
+  const v = points.map(p => p[1]), lo = Math.min(...v), hi = Math.max(...v), ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'polyline');
+  svg.setAttribute('viewBox', '0 0 600 70'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Wallet value over the guard');
+  p.setAttribute('points', v.map((y, i) => `${i / (v.length - 1) * 600},${hi === lo ? 35 : 66 - (y - lo) / (hi - lo) * 62}`).join(' ')); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2'); svg.append(p); return svg;
+}
 function show(s) {
+  save([{ wallet: s.wallet, total: s.total }, ...saved().filter(w => w.wallet !== s.wallet)].slice(0, 10)); wallets();
+  const count = k => s.coins.filter(c => c.status === k && (c.deep || c.flags.length)).length, biggest = s.coins[0] && s.total > 0 ? Math.round(s.coins[0].value / s.total * 100) : 0;
   const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Guard this wallet for 24 hours');
   guard.onclick = async () => { guard.disabled = true; try { const g = await call('/api/guard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: s.wallet }) }); keep([g.id, ...ids()].slice(0, 10)); await guards(); $('#guards').scrollIntoView({ behavior: 'smooth' }); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); } guard.disabled = false; };
   $('#out').replaceChildren(
@@ -24,8 +46,11 @@ function show(s) {
       s.exit.unknown > 0 && el('p', { className: 'warn' }, `${s.exit.unknown} coins had no sell price this time and are not counted.`),
       !s.approvalsChecked && el('p', { className: 'warn' }, 'Frozen coins and approvals could not be checked this time.'),
       !s.transfersChecked && el('p', { className: 'warn' }, 'Incoming coins could not be checked this time.'), guard),
+    el('div', { className: 'card' }, el('div', { className: 'stats' }, stat('In danger', count('DANGER'), count('DANGER') ? 'danger' : ''), stat('To watch', count('WATCH'), count('WATCH') ? 'warn' : ''), stat('Biggest coin', `${biggest}% ${s.coins[0]?.symbol || ''}`),
+      stat('Profit on sales', s.pnl ? signed(s.pnl.realized) : 'no data')), s.pnl?.unknownSales > 0 && el('p', { className: 'mut' }, `Not counted: ${usd(s.pnl.unknownSales)} of sales where not every coin has a recorded buy.`)),
     s.bait.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Sent to you, looks like bait'), s.bait.map(b => el('div', { className: 'row' }, el('span', { className: 'tag DANGER' }, 'DANGER'), el('div', {}, el('b', {}, b.symbol || 'Unknown'), el('p', { className: 'addr' }, b.mint), b.flags.map(f => el('p', { className: 'danger' }, f.text))), el('div')))) || '',
-    el('div', { className: 'card' }, el('h2', {}, 'Your coins'), coins.length ? coins.map(row) : el('p', {}, 'No coins worth $1 or more.')));
+    el('div', { className: 'card' }, el('h2', {}, 'Your coins'), coins.length ? coins.map(row) : el('p', {}, 'No coins worth $1 or more.')),
+    s.activity.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Latest moves'), s.activity.map(a => el('div', { className: 'log' }, el('time', {}, new Date(a.at).toLocaleDateString()), el('span', { className: a.flagged ? 'danger' : '' }, `${a.dir === 'in' ? 'Received' : 'Sent'} ${a.amount === null ? '' : a.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${a.symbol || 'unknown coin'} ${a.dir === 'in' ? 'from' : 'to'} ${short(a.other)}${a.flagged ? ' (suspicious name)' : ''}`)))) || '');
 }
 async function scan(wallet) {
   $('#go').disabled = true; $('#msg').replaceChildren(el('p', { className: 'mut' }, 'Scanning your coins and asking for real sell prices. This takes about 20 seconds.'));
@@ -38,15 +63,28 @@ $('#connect').onclick = async () => {
   if (!p) return $('#msg').replaceChildren(el('p', { className: 'err' }, 'No Solana wallet found in this browser. Paste your address instead.'));
   try { const r = await p.connect(); $('#w').value = (r?.publicKey || p.publicKey).toString(); scan($('#w').value); } catch { $('#msg').replaceChildren(el('p', { className: 'err' }, 'Wallet connection was cancelled.')); }
 };
+// Browser alerts work while this page is open.
+let seen = null;
+function alertNew(list) {
+  const last = Math.max(0, ...list.flatMap(g => g.log.map(l => l.at)));
+  if (seen !== null && 'Notification' in window && Notification.permission === 'granted')
+    for (const g of list) for (const l of g.log.filter(l => l.at > seen && l.level !== 'info').slice(0, 3)) new Notification('Bodyguard: ' + short(g.wallet), { body: l.text });
+  seen = Math.max(seen ?? 0, last);
+}
 async function guards() {
+  const live = [];
   const cards = await Promise.all(ids().map(async id => {
     let g; try { g = await call('/api/guard?id=' + id); } catch (e) { if (e.status === 404) keep(ids().filter(x => x !== id)); return null; }
+    live.push(g);
+    const r = g.recap, more = el('button', { className: 'ghost' }, 'Keep guarding 24 more hours'); more.onclick = async () => { await call('/api/guard?id=' + id, { method: 'PUT' }).catch(() => {}); guards(); };
+    const bell = 'Notification' in window && Notification.permission === 'default' && el('button', { className: 'ghost' }, 'Turn on browser alerts'); if (bell) bell.onclick = async () => { await Notification.requestPermission(); guards(); };
     const stop = el('button', { className: 'ghost' }, 'Stop guarding'); stop.onclick = async () => { await call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}); keep(ids().filter(x => x !== id)); guards(); };
     return el('div', { className: 'card' }, el('h2', {}, 'Guard log'), el('p', { className: 'addr' }, g.wallet),
       el('p', { className: 'mut' }, `${g.checks} checks so far, last at ${new Date(g.checkedAt).toLocaleTimeString()}. Ends ${new Date(g.until).toLocaleString()}.`),
+      r.start !== null && el('div', { className: 'stats' }, stat('Since first check', signed(r.now - r.start)), stat('Low / high', `${usd(r.low)} / ${usd(r.high)}`), stat('Dangers logged', r.danger, r.danger ? 'danger' : ''), stat('Warnings logged', r.warn, r.warn ? 'warn' : '')), line(r.points),
       g.error && el('p', { className: 'warn' }, `Last check failed: ${g.error} Showing the last good result.`),
-      g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleTimeString()), el('span', { className: l.level }, l.text))), stop);
+      g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleTimeString()), el('span', { className: l.level }, l.text))), el('div', { className: 'act' }, more, bell, stop));
   }));
-  $('#guards').replaceChildren(...cards.filter(Boolean));
+  $('#guards').replaceChildren(...cards.filter(Boolean)); alertNew(live);
 }
-guards(); setInterval(guards, 60000);
+wallets(); guards(); setInterval(guards, 60000);

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 if (existsSync(new URL('.env', import.meta.url))) process.loadEnvFile(new URL('.env', import.meta.url));
 const { scan } = await import('./lib/scan.mjs');
 const { ApiError, ADDRESS } = await import('./lib/sources.mjs');
-const { Agent } = await import('./lib/agent.mjs');
+const { Agent, recap } = await import('./lib/agent.mjs');
 const agent = new Agent({ scan }); await agent.load(); agent.start();
 
 const recent = new Map(); let running = 0;
@@ -21,7 +21,7 @@ function scanOnce(wallet) {
 }
 const hits = new Map(); setInterval(() => hits.clear(), 60000).unref();
 function limit(ip, kind, max) { const k = ip + kind, c = (hits.get(k) || 0) + 1; hits.set(k, c); if (c > max) throw new ApiError(429, 'Too many requests. Wait a minute.'); }
-const view = g => ({ id: g.id, wallet: g.wallet, started: g.started, until: g.until, checks: g.checks, checkedAt: g.checkedAt, error: g.error, total: g.memory.total, log: g.log });
+const view = g => ({ id: g.id, wallet: g.wallet, started: g.started, until: g.until, checks: g.checks, checkedAt: g.checkedAt, error: g.error, total: g.memory.total, log: g.log, recap: recap(g, Date.now()) });
 
 async function api(req, url) {
   const ip = req.socket.remoteAddress, q = url.searchParams;
@@ -36,6 +36,7 @@ async function api(req, url) {
       try { return view(await agent.add(b.wallet, await scanOnce(b.wallet))); } catch (e) { if (e.full) throw new ApiError(429, e.message); throw e; }
     }
     const g = agent.guards.get(q.get('id')); if (!g) throw new ApiError(404, 'That guard has ended.');
+    if (req.method === 'PUT') return view(await agent.renew(g.id));
     if (req.method === 'DELETE') { await agent.remove(g.id); return { ok: true }; }
     if (req.method === 'GET') return view(g);
   }

@@ -1,5 +1,5 @@
 # Bodyguard
-An agent that watches a Solana wallet. It scans your coins, shows what they would really sell for, and keeps checking for big holders selling, suspicious coins and exits closing. It logs only what changed. It never asks you to sign anything.
+An agent that watches a Solana wallet. It scans your coins, shows what they would really sell for, and keeps checking for big holders selling, suspicious coins and exits closing. It logs only what changed, keeps a 24-hour recap, and shows profit where every sale has a recorded buy. Saved wallets stay in your browser. It never asks you to sign anything.
 
 ## Setup
 Needs Node 20.12 or newer. No packages to install.

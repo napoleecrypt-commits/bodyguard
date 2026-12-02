@@ -14,4 +14,5 @@ button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:3px solid var(--hi
 .tag{font-weight:800;font-size:13px}.OK,.info{color:var(--ok)}.WATCH,.warn{color:var(--warn)}.DANGER,.danger{color:var(--bad)}.UNCHECKED{color:var(--mut)}
 .log{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.log time{font:13px/1.7 ui-monospace,monospace;color:var(--mut)}
 .addr{font:13px ui-monospace,monospace;overflow-wrap:anywhere;color:var(--mut)}.err{color:var(--bad);font-weight:700}footer{color:var(--mut);font-size:13px;padding-bottom:48px}footer a{color:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips button{padding:7px 12px;font-size:14px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.act{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}svg{width:100%;height:70px;display:block;color:var(--hi)}.row a{color:inherit;font-weight:700}
 @media(max-width:520px){.row{grid-template-columns:1fr auto}.row .tag{grid-column:1/-1}.log{grid-template-columns:1fr;gap:0}}
