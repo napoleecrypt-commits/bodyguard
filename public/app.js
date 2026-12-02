@@ -1,9 +1,9 @@
-import { door } from '/doors.js';
+import { gauge, curve } from '/gauge.js';
 import { coin } from '/coin.js';
 const $ = s => document.querySelector(s);
 // Coin names are written by strangers, so everything goes in as text, never as HTML.
 function el(tag, p = {}, ...kids) { const e = Object.assign(document.createElement(tag), p); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; }
-const usd = v => v === null || v === undefined ? 'no price' : v > 0 && v < 0.01 ? 'under $0.01' : '$' + v.toLocaleString('en-US', { maximumFractionDigits: v < 1000 ? 2 : 0 });
+const usd = v => v === null || v === undefined ? 'no price' : v > 0 && v < 0.01 ? 'under $0.01' : '$' + v.toLocaleString('en-US', { minimumFractionDigits: v < 1000 && v % 1 ? 2 : 0, maximumFractionDigits: v < 1000 ? 2 : 0 });
 const signed = v => v === null ? 'unknown' : Math.abs(v) < 0.01 ? '$0' : (v < 0 ? '-' : '+') + usd(Math.abs(v));
 const SOL = 'So11111111111111111111111111111111111111112', USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const short = a => a ? a.slice(0, 4) + '…' + a.slice(-4) : 'unknown';
@@ -16,7 +16,7 @@ const shareOf = c => c.exit?.state === 'none' || c.flags.some(f => f.key === 'fr
 function coinCard(c) {
   const share = shareOf(c), state = c.deep || c.flags.length ? c.status : 'UNCHECKED';
   const says = share === null ? 'Exit not checked' : share === 0 ? 'No way out right now' : `You could get ${usd(c.exit.usd)} out`;
-  return el('div', { className: 'coin' }, door(share, says), el('div', {}, el('div', { className: 'head' }, el('b', {}, c.symbol || 'Unknown'), el('span', {}, usd(c.value))),
+  return el('div', { className: 'coin' }, gauge(share, says), el('div', {}, el('div', { className: 'head' }, el('b', {}, c.symbol || 'Unknown'), el('span', {}, usd(c.value))),
     el('p', { className: 'tag ' + state }, says), c.flags.map(f => el('p', { className: f.level }, f.text)),
     c.pnl && c.mint !== USDC && el('p', { className: 'mut' }, c.pnl.known ? `Sales so far: ${signed(c.pnl.realized)}.${c.pnl.unrealized === null ? '' : ` Still held: ${signed(c.pnl.unrealized)}.`}` : 'Profit unknown: not every coin has a recorded buy.'),
     c.deep && !c.sellersChecked && el('p', { className: 'mut' }, 'Big sellers could not be checked.'),
@@ -43,7 +43,7 @@ function show(s) {
   const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Watch my exits for 7 days');
   guard.onclick = async () => { guard.disabled = true; try { const g = await call('/api/guard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: s.wallet }) }); keep([g.id, ...ids()].slice(0, 10)); await guards(); $('#guards').scrollIntoView({ behavior: 'smooth' }); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); } guard.disabled = false; };
   $('#out').replaceChildren(
-    el('div', { className: 'card' }, el('p', { className: 'addr' }, s.wallet), el('div', { className: 'sum' }, door(s.exit.shown ? s.exit.sell / s.exit.shown : null, 'How much of these coins you could get out'),
+    el('div', { className: 'card' }, el('p', { className: 'addr' }, s.wallet), el('div', { className: 'sum' }, gauge(s.exit.shown ? s.exit.sell / s.exit.shown : null, 'How much of these coins you could get out'),
       el('div', {}, el('span', { className: 'mut' }, `Your wallet shows, for ${s.exit.coins} checked coins`), el('div', { className: 'big' }, usd(s.exit.shown))),
       el('div', {}, el('span', { className: 'mut' }, 'You could get out now'), el('div', { className: 'big ' + (s.exit.shown && gap / s.exit.shown > 0.2 ? 'danger' : 'info') }, usd(s.exit.sell)))),
       el('p', { className: 'mut' }, `The whole wallet shows ${usd(s.total)} across ${s.holdings} holdings. We read the top ${s.shownCoins} and check the 10 biggest worth $1 or more, each as if sold alone.`),
@@ -93,7 +93,7 @@ async function guards() {
   $('#guards').replaceChildren(...cards.filter(Boolean)); $('#none').hidden = live.length > 0; alertNew(live);
 }
 $('#try').onclick = () => { $('#w').value = 'AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51'; scan($('#w').value); };
-for (const [name, share, text] of [['Coin A', 0.99, '99% gets out'], ['Coin B', 0.62, '62% gets out'], ['Coin C', 0, 'No way out']]) $('#demo').append(el('div', {}, door(share, `${name}: ${text}`), el('b', {}, name), el('span', {}, text)));
+curve($('#demo'), usd);
 const root = document.documentElement, isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
 const redraw = coin($('#coin'), () => isDark() ? ['#b2eb76', '#121d0b'] : ['#18280e', '#f4faed']);
 const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
