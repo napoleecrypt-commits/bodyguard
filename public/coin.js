@@ -1,8 +1,8 @@
-// Our own engraved coin: hatch lines on a turning disc with the Egresso doors cut into it.
+// Our own engraved coin: hatch lines on a turning disc with the Solana mark engraved on it.
 export function coin(canvas, color) {
   const g = canvas.getContext('2d'); if (!g) return;
   const still = matchMedia('(prefers-reduced-motion: reduce)'), R = 100, T = 15;
-  const DOORS = [[[-44, -46], [-14, -34], [-14, 48], [-44, 36]], [[-5, -30], [18, -21], [18, 43], [-5, 34]], [[27, -14], [44, -7], [44, 38], [27, 31]]];
+  const BARS = [[[18.2, 0], [94.6, 0], [78, 21], [1.4, 21]], [[1.4, 31.5], [78, 31.5], [94.6, 52.5], [18.2, 52.5]], [[18.2, 63], [94.6, 63], [78, 84], [1.4, 84]]].map(b => b.map(([x, y]) => [(x - 48) * 1.22, (y - 42) * 1.22]));
   let w = 0, h = 0, seen = true, queued = false;
   const draw = now => {
     queued = false; const k = Math.min(w, h) / 250, a = still.matches ? 0.5 : Math.sin(now / 2600) * 0.85, c = Math.cos(a), s = Math.sin(a), tilt = 0.12;
@@ -15,7 +15,7 @@ export function coin(canvas, color) {
     path(ring(R, T), true); g.fillStyle = paper; g.fill(); g.lineWidth = 1.5; g.stroke(); path(ring(R - 9, T), true); g.lineWidth = 1; g.stroke();
     g.save(); path(ring(R - 12, T), true); g.clip(); g.lineWidth = 0.9;
     for (let y = -R; y < R; y += 4) { path(Array.from({ length: 25 }, (_, i) => { const x = -R + i * R / 12; return P(x, y + Math.sin(x / 26) * 3, T); })); g.stroke(); }
-    for (const d of DOORS) { path(d.map(([x, y]) => P(x, y, T)), true); g.fillStyle = paper; g.fill(); g.lineWidth = 1.5; g.stroke(); g.save(); g.clip(); g.lineWidth = 1.1; for (let y = 50; y > -50; y -= 1.8 + (50 - y) / 18) { path([P(-60, y, T), P(60, y + 46, T)]); g.stroke(); } g.restore(); }
+    for (const d of BARS) { path(d.map(([x, y]) => P(x, y, T)), true); g.fillStyle = paper; g.fill(); g.lineWidth = 1.5; g.stroke(); g.save(); g.clip(); g.lineWidth = 1.1; for (let x = -130; x < 130; x += 3.2) { path([P(x, 60, T), P(x + 95, -60, T)]); g.stroke(); } g.restore(); }
     g.restore(); if (seen && !still.matches) ask();
   };
   const ask = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
