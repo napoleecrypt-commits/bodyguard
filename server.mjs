@@ -11,7 +11,7 @@ http.createServer(async (req, res) => {
     if (!f) return await handleApi(req, res);
     const b = await readFile(new URL('public/' + f[0], import.meta.url));
     res.writeHead(200, { 'content-type': f[1] + '; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
-      'content-security-policy': "default-src 'self'; frame-ancestors 'none'; img-src 'self' data: https://coin-images.coingecko.com https://assets.coingecko.com; base-uri 'none'; form-action 'self'" });
+      'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://coin-images.coingecko.com https://assets.coingecko.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'", 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()', 'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin' });
     res.end(req.method === 'HEAD' ? undefined : b);
   } catch (e) { console.error(e); if (!res.headersSent) res.writeHead(400); res.end(); }
 }).listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`Egresso on http://localhost:${PORT}`));

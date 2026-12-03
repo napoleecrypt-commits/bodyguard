@@ -16,3 +16,11 @@ Wallet balances, wallet transfers, token info, top holders and token trades driv
 Wallet coins, approvals and frozen accounts are read from Solana, with an optional wallet connection for your address. Sell values are live Solana swap quotes from Jupiter.
 
 Warnings and sell values are Egresso's own estimates, not CoinGecko fields.
+
+## Security
+- API keys (CoinGecko, Gemini, Resend, database) live only in server environment variables. The browser never receives them, and `.env` is never committed.
+- No accounts or passwords. A watch is opened only with its own random id kept in your browser; email links use a separate 48-character random token. Nobody can list or open someone else's watch.
+- Everything from outside (coin names, news, AI text) is inserted as text, never as HTML. A strict Content Security Policy allows no inline or outside scripts. AI text has links stripped, and coin names are passed to the AI as data.
+- Rate limits per visitor, a daily cap on scans, on emails and on AI calls, and request bodies capped at 1 KB. The timer endpoint needs a secret and answers "not found" without it.
+- The API sends no CORS headers, so other websites cannot call it from a browser. Pages send CSP, frame, sniffing, referrer, permissions and opener headers.
+- No npm dependencies. Stored data is limited to what watching needs, and each watch and its email are deleted when it ends.
