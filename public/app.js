@@ -91,9 +91,40 @@ function scanNotes(s) {
     const a = c.analysis; if (a && /exiting|trimming/.test(a.action)) out.push({ id: id(c.mint + a.action), at, kind: 'scan', wallet: s.wallet, level: a.score >= 70 ? 'danger' : 'warn', text: `${c.symbol}: ${a.action}. ${a.reason} Risk ${a.score}/100.` });
     if (c.plan) out.push({ id: id(c.mint + 'plan'), at, kind: 'scan', wallet: s.wallet, level: 'info', text: `${c.symbol}: four smaller sells could bring about ${usd(c.plan.gain)} more than one, if the pool refills between sells.` });
   }
+  for (const p of s.poison || []) out.push({ id: id('poison' + p.fake), at, kind: 'scan', wallet: s.wallet, level: 'danger', text: p.text });
   for (const b of s.bait) out.push({ id: id('bait' + b.mint), at, kind: 'scan', wallet: s.wallet, level: 'danger', text: `${b.symbol || 'A coin'} was sent to you and looks like bait. Do not open links in its name.` });
   notify(out);
 }
+
+// The scam check for one wallet: traps it holds, coins sent to it, and fake lookalike addresses.
+const DO = ['Do not swap these coins or open any link in their name.', 'Do not sign anything a coin\'s website asks you to sign.', 'Copy addresses from the person you are paying, never from your history.', 'You can hide or burn them in your wallet app.'];
+function scamCard(s) {
+  const poison = s.poison || [], traps = s.traps || [], n = poison.length + traps.length + s.bait.length, bad = poison.some(p => p.level === 'danger') || traps.some(t => t.level === 'danger') || s.bait.length > 0;
+  const row = (tag, title, sub, lines) => el('div', { className: 'srow' }, el('span', { className: 'tag ' + tag }, tag === 'DANGER' ? 'Trap' : 'Careful'), el('div', {}, el('b', {}, title), sub && el('p', { className: 'addr' }, sub), lines.map(t => el('p', {}, t))));
+  return el('div', { className: 'card scam ' + (n ? (bad ? 'hot' : 'warm') : 'calm') },
+    el('p', { className: 'mono' }, 'Scam check'), el('h2', {}, n ? `${n} ${n === 1 ? 'thing looks' : 'things look'} like ${bad ? 'a trap' : 'a risk'}` : 'No scam coins or fake addresses found'),
+    el('p', { className: 'mut' }, 'Checked: hidden coin powers on Solana, coins sent to you that you never bought, fake lookalike addresses, bait names, fake symbols and CoinGecko\'s honeypot flag.'),
+    !s.powersChecked && el('p', { className: 'warn' }, 'Hidden coin powers could not be read from Solana this time.'), !s.transfersChecked && el('p', { className: 'warn' }, 'Your recent transfers could not be read this time, so fake addresses and unasked-for coins were not checked.'),
+    poison.map(p => row('DANGER', p.paid ? 'You may have paid a fake address' : 'Fake lookalike address', p.fake, [p.text])),
+    traps.map(t => row(t.level === 'danger' ? 'DANGER' : 'WATCH', `${t.symbol || 'Unknown coin'}, shown at ${usd(t.value)}`, t.mint, t.flags.map(f => f.text))),
+    s.bait.map(b => row('DANGER', `${b.symbol || 'Unknown coin'}, sent to you`, b.mint, b.flags.map(f => f.text))),
+    n > 0 && el('div', { className: 'todo' }, el('b', {}, 'What to do'), el('ul', {}, DO.map(t => el('li', {}, t)))));
+}
+// "Check a coin before you swap".
+function checkView(r) {
+  const tag = { danger: 'DANGER', warn: 'WATCH', ok: 'OK' }[r.verdict.level];
+  return el('div', { className: 'card scam ' + { danger: 'hot', warn: 'warm', ok: 'calm' }[r.verdict.level] },
+    el('div', { className: 'chead' }, el('span', { className: 'tag ' + tag }, r.verdict.label), el('div', {}, el('b', {}, `${r.symbol || 'Unknown'} `, el('span', { className: 'mut' }, r.name || '')), el('p', { className: 'addr' }, r.mint))),
+    el('div', { className: 'stats' }, stat('Price', r.price === null ? 'no data' : r.price < 0.01 ? '$' + Number(r.price.toPrecision(3)) : usd(r.price)), stat('In its pools', r.liquidity === null ? 'no data' : usd(r.liquidity)), stat('Top 10 hold', r.top10 === null ? 'no data' : r.top10.toFixed(1) + '%'), stat('Trust score', r.trust === null ? 'no data' : Math.round(r.trust) + '/100')),
+    el('ul', { className: 'cflags' }, r.flags.map(f => el('li', { className: f.level }, f.text))),
+    el('p', { className: 'mut' }, r.verdict.level === 'ok' ? 'No trap found is not a promise that it is safe. New tricks appear all the time. ' : '', 'Data by ', el('a', { href: 'https://www.coingecko.com/en/api' }, 'Coingecko API'), ', Solana and Jupiter. The verdict is Egresso\'s own.'));
+}
+$('#cf').onsubmit = async e => {
+  e.preventDefault(); const m = $('#cm').value.trim(); if (!m) return; $('#cgo').disabled = true; $('#cout').replaceChildren(el('p', { className: 'mut' }, 'Checking its powers, its data and a live buy-and-sell test. About 10 seconds.'));
+  try { const r = await call('/api/check?' + new URLSearchParams({ mint: m })); $('#cout').replaceChildren(checkView(r)); notify([{ id: ['check', m, new Date().toISOString().slice(0, 10)].join('|'), replace: true, at: Date.now(), kind: 'scan', level: r.verdict.level === 'ok' ? 'info' : r.verdict.level, text: `Coin check, ${r.symbol || short(m)}: ${r.verdict.label}. ${r.flags[0]?.text || ''}` }]); }
+  catch (x) { $('#cout').replaceChildren(el('p', { className: 'err' }, x.message)); }
+  $('#cgo').disabled = false;
+};
 let heldIds = new Set();
 function show(s) {
   heldIds = new Set(s.coins.map(c => c.coingeckoId).filter(Boolean)); dispatchEvent(new Event('held'));
@@ -110,11 +141,11 @@ function show(s) {
       s.exit.unknown > 0 && el('p', { className: 'warn' }, `${s.exit.unknown} coins had no sell price this time and are not counted.`),
       !s.approvalsChecked && el('p', { className: 'warn' }, 'Frozen coins and approvals could not be checked this time.'),
       !s.transfersChecked && el('p', { className: 'warn' }, 'Incoming coins could not be checked this time.'), s.watchReady === false ? el('p', { className: 'mut' }, '7-day watching is not switched on yet.') : guard),
+    scamCard(s),
     el('div', { className: 'card' }, el('div', { className: 'stats' }, stat('In danger', count('DANGER'), count('DANGER') ? 'danger' : ''), stat('To watch', count('WATCH'), count('WATCH') ? 'warn' : ''), stat('Biggest coin', `${biggest}% ${s.coins[0]?.symbol || ''}`),
       stat('Profit on sales', s.pnl ? signed(s.pnl.realized) : 'no data')), s.pnl?.unknownSales > 0 && el('p', { className: 'mut' }, `Not counted: ${usd(s.pnl.unknownSales)} of sales where not every coin has a recorded buy.`)),
     s.brief && el('div', { className: 'card brief' }, el('p', { className: 'mono' }, 'AI exit plan'), el('h2', {}, s.brief.first), el('p', {}, s.brief.summary),
       el('p', { className: 'mut' }, `Written by Gemini (${s.brief.model}) from the measured facts below only. It can be wrong. Not financial advice.`), askBox(s.wallet)),
-    s.bait.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Sent to you, looks like bait'), s.bait.map(b => el('div', { className: 'row' }, el('span', { className: 'tag DANGER' }, 'DANGER'), el('div', {}, el('b', {}, b.symbol || 'Unknown'), el('p', { className: 'addr' }, b.mint), b.flags.map(f => el('p', { className: 'danger' }, f.text))), el('div')))) || '',
     el('p', { className: 'mut' }, 'Risk scores, outlooks and suggested actions are Egresso\'s own rules on live on-chain data. They are not financial advice, and an outlook is a guess about direction, not a price target.'),
     el('p', { className: 'mut' }, 'Powered by ', el('a', { href: 'https://www.coingecko.com/en/api/' }, 'Coingecko API')),
     el('div', { className: 'block' }, el('h2', { className: 'title' }, 'Your exits'), coins.length ? el('div', { className: 'coins' }, coins.sort((a, b) => ['DANGER', 'WATCH', 'OK', 'UNCHECKED'].indexOf(stateOf(a)) - ['DANGER', 'WATCH', 'OK', 'UNCHECKED'].indexOf(stateOf(b))).map(coinCard)) : el('p', {}, 'No coins worth $1 or more.')),

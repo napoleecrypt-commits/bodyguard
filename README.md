@@ -10,10 +10,10 @@ npm test
 ```
 
 ## How Coingecko API is used
-Wallet balances, wallet transfers, token info, top holders and token trades drive every scan and alert. The Market section uses coin markets, trending Solana pools, coin data and news. Matching large trades with top holders shows who is selling.
+Scam check: wallet transfers find coins you never bought and fake lookalike addresses; token info gives the honeypot flag, trust score and listing. Wallet balances, wallet transfers, token info, top holders and token trades drive every scan and alert. The Market section uses coin markets, trending Solana pools, coin data and news. Matching large trades with top holders shows who is selling.
 
 ## How Solana is used
-Wallet coins, approvals and frozen accounts are read from Solana, with an optional wallet connection for your address. Sell values are live Solana swap quotes from Jupiter.
+Every coin's hidden powers are read straight from Solana (Token-2022 permanent delegate, transfer tax, transfer hook, pause, non-transferable, default frozen), along with mint and freeze authority. Wallet coins, approvals and frozen accounts are read from Solana, with an optional wallet connection for your address. Sell values are live Solana swap quotes from Jupiter.
 
 Warnings and sell values are Egresso's own estimates, not CoinGecko fields.
 
