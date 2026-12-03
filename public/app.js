@@ -21,11 +21,16 @@ function risk(c) {
     el('p', { className: 'call' }, el('b', {}, a.action), el('span', {}, a.reason)), el('p', {}, '24h outlook: ', el('b', {}, a.outlook)),
     el('details', {}, el('summary', {}, 'Why, from on-chain data'), el('ul', {}, a.why.map(w => el('li', {}, el('b', {}, w.points ? '+' + w.points : '0'), el('span', {}, w.text, ' ', el('em', {}, w.source)))), a.signs.map(t => el('li', {}, el('b', {}, '~'), el('span', {}, t, ' ', el('em', {}, 'CoinGecko'))))), a.missing.length > 0 && el('p', { className: 'mut' }, 'No data on: ' + a.missing.join(', ') + '.')));
 }
+// One verdict per coin, used by both the card and the counts above it.
+const stateOf = c => c.flags.some(f => f.level === 'danger') ? 'DANGER' : c.analysis ? { Low: 'OK', Medium: 'WATCH' }[c.analysis.level] || 'DANGER' : c.deep || c.flags.length ? c.status : 'UNCHECKED';
+let plans = {};
 function coinCard(c) {
-  const share = shareOf(c), state = c.analysis ? { Low: 'OK', Medium: 'WATCH' }[c.analysis.level] || 'DANGER' : c.deep || c.flags.length ? c.status : 'UNCHECKED';
-  const says = share === null ? 'Exit not checked' : share === 0 ? 'No way out right now' : `You could get ${usd(c.exit.usd)} out`;
+  const share = shareOf(c), state = stateOf(c), ai = plans[c.mint];
+  const says = c.exit?.self ? 'Already dollars' : share === null ? 'Exit not checked' : share === 0 ? (c.exit?.state === 'frozen' ? 'Frozen, cannot sell' : 'No way out right now') : `You could get ${usd(c.exit.usd)} out`;
   return el('div', { className: 'coin' }, gauge(share, says), el('div', {}, el('div', { className: 'head' }, el('b', {}, c.symbol || 'Unknown'), el('span', {}, usd(c.value))),
-    el('p', { className: 'tag ' + state }, says), risk(c) || c.flags.map(f => el('p', { className: f.level }, f.text)),
+    el('p', { className: 'tag ' + state }, says), ai && el('p', { className: 'aiplan' }, el('b', {}, 'AI plan '), ai),
+    c.plan && el('p', { className: 'plan' }, `Selling a quarter now gets about ${usd(c.plan.partUsd)}. Four quarters could bring about ${usd(c.plan.partUsd * 4)}, ${usd(c.plan.gain)} more than selling all at once, but only if the pool refills between sells. It may not.`),
+    risk(c) || c.flags.map(f => el('p', { className: f.level }, f.text)),
     c.pnl && c.mint !== USDC && el('p', { className: 'mut' }, c.pnl.known ? `Sales so far: ${signed(c.pnl.realized)}.${c.pnl.unrealized === null ? '' : ` Still held: ${signed(c.pnl.unrealized)}.`}` : 'Profit unknown: not every coin has a recorded buy.'),
     c.deep && !c.sellersChecked && el('p', { className: 'mut' }, 'Big sellers could not be checked.'),
     (c.analysis ? c.analysis.score >= 25 : c.status !== 'OK') && c.deep && c.exit?.state === 'ok' && el('p', {}, el('a', { href: 'https://jup.ag/swap?' + new URLSearchParams({ sell: c.native ? SOL : c.mint, buy: USDC }), target: '_blank', rel: 'noopener noreferrer' }, 'Open on Jupiter to sell'))));
@@ -49,7 +54,8 @@ let heldIds = new Set();
 function show(s) {
   heldIds = new Set(s.coins.map(c => c.coingeckoId).filter(Boolean)); dispatchEvent(new Event('held'));
   save([{ wallet: s.wallet, total: s.total }, ...saved().filter(w => w.wallet !== s.wallet)].slice(0, 10)); wallets();
-  const count = k => s.coins.filter(c => c.status === k && (c.deep || c.flags.length)).length, biggest = s.coins[0] && s.total > 0 ? Math.round(s.coins[0].value / s.total * 100) : 0;
+  plans = s.brief?.coins || {};
+  const count = k => s.coins.filter(c => stateOf(c) === k).length, biggest = s.coins[0] && s.total > 0 ? Math.round(s.coins[0].value / s.total * 100) : 0;
   const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Watch my exits for 7 days');
   guard.onclick = async () => { guard.disabled = true; try { const g = await call('/api/guard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: s.wallet }) }); keep([g.id, ...ids()].slice(0, 10)); await guards(); $('#guards').scrollIntoView({ behavior: 'smooth' }); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); } guard.disabled = false; };
   $('#out').replaceChildren(
@@ -62,11 +68,20 @@ function show(s) {
       !s.transfersChecked && el('p', { className: 'warn' }, 'Incoming coins could not be checked this time.'), s.watchReady === false ? el('p', { className: 'mut' }, '7-day watching is not switched on yet.') : guard),
     el('div', { className: 'card' }, el('div', { className: 'stats' }, stat('In danger', count('DANGER'), count('DANGER') ? 'danger' : ''), stat('To watch', count('WATCH'), count('WATCH') ? 'warn' : ''), stat('Biggest coin', `${biggest}% ${s.coins[0]?.symbol || ''}`),
       stat('Profit on sales', s.pnl ? signed(s.pnl.realized) : 'no data')), s.pnl?.unknownSales > 0 && el('p', { className: 'mut' }, `Not counted: ${usd(s.pnl.unknownSales)} of sales where not every coin has a recorded buy.`)),
+    s.brief && el('div', { className: 'card brief' }, el('p', { className: 'mono' }, 'AI exit plan'), el('h2', {}, s.brief.first), el('p', {}, s.brief.summary),
+      el('p', { className: 'mut' }, `Written by Gemini (${s.brief.model}) from the measured facts below only. It can be wrong. Not financial advice.`), askBox(s.wallet)),
     s.bait.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Sent to you, looks like bait'), s.bait.map(b => el('div', { className: 'row' }, el('span', { className: 'tag DANGER' }, 'DANGER'), el('div', {}, el('b', {}, b.symbol || 'Unknown'), el('p', { className: 'addr' }, b.mint), b.flags.map(f => el('p', { className: 'danger' }, f.text))), el('div')))) || '',
     el('p', { className: 'mut' }, 'Risk scores, outlooks and suggested actions are Egresso\'s own rules on live on-chain data. They are not financial advice, and an outlook is a guess about direction, not a price target.'),
     el('p', { className: 'mut' }, 'Powered by ', el('a', { href: 'https://www.coingecko.com/en/api/' }, 'Coingecko API')),
-    el('div', { className: 'block' }, el('h2', { className: 'title' }, 'Your exits'), coins.length ? el('div', { className: 'coins' }, coins.sort((a, b) => ['DANGER', 'WATCH', 'OK'].indexOf(a.status) - ['DANGER', 'WATCH', 'OK'].indexOf(b.status)).map(coinCard)) : el('p', {}, 'No coins worth $1 or more.')),
+    el('div', { className: 'block' }, el('h2', { className: 'title' }, 'Your exits'), coins.length ? el('div', { className: 'coins' }, coins.sort((a, b) => ['DANGER', 'WATCH', 'OK', 'UNCHECKED'].indexOf(stateOf(a)) - ['DANGER', 'WATCH', 'OK', 'UNCHECKED'].indexOf(stateOf(b))).map(coinCard)) : el('p', {}, 'No coins worth $1 or more.')),
     s.activity.length > 0 && el('div', { className: 'card' }, el('h2', {}, 'Latest moves'), s.activity.map(a => el('div', { className: 'log' }, el('time', {}, new Date(a.at).toLocaleDateString()), el('span', { className: a.flagged ? 'danger' : '' }, `${a.dir === 'in' ? 'Received' : 'Sent'} ${a.amount === null ? '' : a.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${a.symbol || 'unknown coin'} ${a.dir === 'in' ? 'from' : 'to'} ${short(a.other)}${a.flagged ? ' (suspicious name)' : ''}`)))) || '');
+}
+// Ask the AI about the wallet just scanned. Answers come back as plain text.
+function askBox(wallet) {
+  const input = el('input', { maxLength: 300, placeholder: 'Ask about this wallet, like "which coin is hardest to sell?"', ariaLabel: 'Question for the AI' }), out = el('div', { className: 'answers', ariaLive: 'polite' }), f = el('form', { className: 'ask' }, input, el('button', {}, 'Ask'));
+  f.onsubmit = async e => { e.preventDefault(); const q = input.value.trim(); if (q.length < 3) return; f.lastChild.disabled = true; const row = el('div', { className: 'qa' }, el('b', {}, q), el('p', { className: 'mut' }, 'Thinking…')); out.prepend(row);
+    try { const r = await post('/api/ask', { wallet, question: q }); row.lastChild.replaceWith(el('p', {}, r.answer)); input.value = ''; } catch (x) { row.lastChild.replaceWith(el('p', { className: 'err' }, x.message)); } f.lastChild.disabled = false; };
+  return el('div', {}, f, out);
 }
 async function scan(wallet) {
   $('#go').disabled = true; $('#msg').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#msg').replaceChildren(el('p', { className: 'mut' }, 'Scanning your coins and asking for real sell prices. This takes about 20 seconds.'));
@@ -115,13 +130,13 @@ async function guards(force) {
   if (!force && $('#guards').contains(document.activeElement) && document.activeElement.type === 'email') return; // do not wipe an address being typed
   const live = [];
   const cards = await Promise.all(ids().map(async id => {
-    let g; try { g = await call('/api/guard?id=' + id); } catch (e) { if (e.status === 404) keep(ids().filter(x => x !== id)); return null; }
+    let g; try { g = await call('/api/guard?id=' + id); } catch (e) { if (e.status === 404) { keep(ids().filter(x => x !== id)); return null; } return el('div', { className: 'card' }, el('h2', {}, 'Watch log'), el('p', { className: 'warn' }, `This watch could not be loaded right now (${e.message}). It is still running. The page tries again every minute.`)); }
     live.push(g);
     const r = g.recap, more = el('button', { className: 'ghost' }, 'Watch 7 more days from now'); more.onclick = async () => { await call('/api/guard?id=' + id, { method: 'PUT' }).catch(() => {}); guards(); };
     const bell = 'Notification' in window && Notification.permission === 'default' && el('button', { className: 'ghost' }, 'Turn on browser alerts'); if (bell) bell.onclick = async () => { await Notification.requestPermission(); guards(); };
     const stop = el('button', { className: 'ghost' }, 'Stop watching'); stop.onclick = async () => { await call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}); keep(ids().filter(x => x !== id)); guards(); };
     return el('div', { className: 'card' }, el('h2', {}, 'Watch log'), el('p', { className: 'addr' }, g.wallet),
-      el('p', { className: 'mut' }, `${g.checks} checks so far, last at ${new Date(g.checkedAt).toLocaleTimeString()}. Ends ${new Date(g.until).toLocaleString()}.`),
+      el('p', { className: 'mut' }, `${g.checks} checks so far, last at ${new Date(g.checkedAt).toLocaleTimeString()}${g.nextAt ? `, next around ${new Date(g.nextAt).toLocaleTimeString()}` : ''}. Ends ${new Date(g.until).toLocaleString()}.`),
       r.start !== null && el('div', { className: 'stats' }, stat('Last 24 hours', signed(r.now - r.start)), stat('Low / high', `${usd(r.low)} / ${usd(r.high)}`), stat('Dangers, 24h', r.danger, r.danger ? 'danger' : ''), stat('Warnings, 24h', r.warn, r.warn ? 'warn' : '')), line(r.points),
       g.calls.length > 0 && (() => { const done = g.calls.filter(k => k.result && !k.result.missed), right = done.filter(k => k.result.right).length; return el('div', { className: 'calls' }, el('h3', {}, done.length ? `Predictions: ${right} of ${done.length} right` : `Predictions: ${g.calls.length} made, none old enough to check`),
         g.calls.slice(0, 8).map(k => el('div', { className: 'log' }, el('time', {}, new Date(k.at).toLocaleString()), el('span', {}, `${k.symbol}: ${k.outlook}, risk ${k.score}. `, k.result ? k.result.missed ? 'Could not be checked.' : el('b', { className: k.result.right ? 'OK' : 'danger' }, `${k.result.right ? 'Right' : 'Wrong'}: ${(k.result.move * 100).toFixed(1)}% after a day`) : el('span', { className: 'mut' }, 'Checked after 24 hours'))))); })(),
@@ -139,6 +154,8 @@ const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; red
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
 $('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}))); try { localStorage.removeItem('bg'); localStorage.removeItem('wallets'); } catch {} $('#out').replaceChildren(); $('#w').value = ''; wallets(); guards(); $('#msg').replaceChildren(el('p', {}, 'Cleared. Your saved wallets and watches are gone.')); };
 // Where watching is off, the page must not promise it.
-call('/api/status').then(st => { if (st.watch) return; document.body.classList.add('nowatch'); $('.lead').textContent = 'Egresso reads your Solana wallet and asks what each coin would really sell for.';
-  $('#watching h2').textContent = '7-day watching is coming'; $('#watching p:not(.mono)').textContent = 'It is not switched on yet. Scans, risk scores and the market work now.'; $('#none').hidden = true; $('#risk p:not(.mono)').textContent = 'Each score adds up on-chain facts you can open and read.'; }).catch(() => {});
+call('/api/status').then(st => {
+  if (st.brain) document.body.classList.add('brain');
+  if (st.watch) return; document.body.classList.add('nowatch'); $('.lead').textContent = 'Egresso reads your Solana wallet and asks what each coin would really sell for.';
+  $('#watching h2').textContent = '7-day watching is coming'; $('#watching p:not(.mono)').textContent = 'It is not switched on yet. Scans, risk scores and the market work now.'; $('#none').hidden = true; }).catch(() => {});
 wallets(); guards(); setInterval(() => guards(), 60000); mailLink(); addEventListener('hashchange', mailLink);

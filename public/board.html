@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4faed" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#090f05" media="(prefers-color-scheme: dark)"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png">
+<title>Egresso Scoreboard</title><meta name="description" content="Every 24-hour call Egresso's agent makes on trending Solana coins, checked against the real price a day later, right or wrong.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head><body id="top">
+<header class="wrap"><a class="logo" href="/"><img class="lt" src="/mark.svg" alt="" width="23" height="24"><img class="dk" src="/mark-light.svg" alt="" width="23" height="24">Egresso</a><nav><a href="/">Check a wallet</a><a href="/#market">Market</a><a href="/board" aria-current="page">Scoreboard</a></nav><div class="right"><span class="sol"><img src="/solana.svg" alt="" width="16" height="14">Built on Solana</span><button id="theme" class="pill">Dark</button></div></header>
+<section class="hero cut boardhero"><p class="mono">Public scoreboard</p><h1>Every call the agent makes, checked a day later</h1>
+<p class="lead">Every 6 hours Egresso takes the trending coins on Solana and calls where each will be in 24 hours, twice: once with its own on-chain rules, once with AI. A day later each call is checked against the real price, right or wrong.</p></section>
+<main><div class="wrap">
+<section id="score" class="score" aria-live="polite"><p class="mut">Loading the scoreboard…</p></section>
+<section class="block"><h2 class="title">Waiting to be checked</h2><div id="open"></div></section>
+<section class="block"><h2 class="title">Checked</h2><div id="done"></div></section>
+<section class="card how"><h2>How it is scored</h2><ul>
+<li>Coins: up to 10 trending Solana pools from CoinGecko, with at least $20K in the pool. Dollar coins and SOL are left out.</li>
+<li>Rules: buyers against sellers over 24 hours and how the holder count moved over 7 days, the same rules the wallet check uses. When the rules do not have enough to go on they say "Unclear", which is not scored.</li>
+<li>AI: Gemini gets the same on-chain facts and makes its own call, with a reason.</li>
+<li>Checking: a day later, on the same pool. Up more than 3% is Stronger, down more than 3% is Weaker, anything between is Steady. A call that cannot be checked within 36 hours is counted as missed, never as right.</li>
+<li>Nothing is removed or edited. The last 600 calls are kept.</li></ul>
+<p class="mut">These are tests of the agent, not tips. Trending coins are risky and most fall.</p></section>
+</div></main>
+<footer><div class="wrap"><a class="logo" href="/"><img src="/mark-light.svg" alt="" width="23" height="24">Egresso</a><div class="cg"><span>Data powered by</span><a href="https://www.coingecko.com/en/api"><img src="/coingecko.svg" alt="CoinGecko" width="176"></a><p>Data by Coingecko API<br>Calls by Egresso's rules and Gemini</p></div><p>Calls and scores are Egresso's own, worked out from CoinGecko on-chain data. They are not financial advice.</p></div></footer>
+<script src="/board.js" type="module"></script></body></html>

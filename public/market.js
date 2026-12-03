@@ -16,7 +16,7 @@ export function startMarket({ el, usd, call, gauge, stat, held }) {
     try {
       const d = await call('/api/coin?' + new URLSearchParams({ id: c.id })), t = d.trip, share = t.state === 'ok' ? t.usd / 100 : t.state === 'none' ? 0 : null;
       const yes = v => v === 'no' ? 'No' : v ? 'Yes' : 'no data';
-      box.replaceChildren(el('div', { className: 'mexit' }, gauge(share, 'Share you would get back'), el('div', {}, el('b', {}, t.state === 'ok' ? `$100 in, ${usd(t.usd)} straight back out` : t.state === 'none' ? 'No route to buy and sell this' : 'Exit could not be checked right now'), el('p', { className: 'mut' }, 'Live quote to buy $100 and sell it at once.'))),
+      box.replaceChildren(el('div', { className: 'mexit' }, gauge(share, 'Share you would get back'), el('div', {}, el('b', {}, t.state === 'ok' ? `$100 in, ${usd(t.usd)} straight back out` : t.state === 'none' ? 'No way found to buy and sell this right now' : 'Exit could not be checked right now'), el('p', { className: 'mut' }, 'Live quote to buy $100 and sell it at once.'))),
         c.spark.length > 1 ? el('div', { className: 'mchart' }, spark(c.spark, 500, 110), el('p', { className: 'mut' }, 'Last 7 days')) : '',
         el('div', { className: 'stats' }, stat('7 days', pct(d.change7d)), stat('From its high', pct(d.fromHigh)), stat('Market value', short(d.cap)), stat('Holders', d.holders?.toLocaleString('en-US') ?? 'no data'), stat('Top 10 hold', d.top10 === null ? 'no data' : d.top10.toFixed(1) + '%'), stat('More can be made', yes(d.mintAuth)), stat('Can be frozen', yes(d.freeze)), stat('24h volume', short(d.volume))),
         el('div', { className: 'act' }, el('a', { href: 'https://www.coingecko.com/en/coins/' + encodeURIComponent(c.id), target: '_blank', rel: 'noopener noreferrer' }, 'View on CoinGecko'), d.mint && el('a', { href: 'https://jup.ag/swap?' + new URLSearchParams({ sell: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', buy: d.mint }), target: '_blank', rel: 'noopener noreferrer' }, 'Open on Jupiter')));
@@ -24,7 +24,7 @@ export function startMarket({ el, usd, call, gauge, stat, held }) {
     } catch (e) { box.replaceChildren(el('p', { className: 'err' }, e.message)); }
   }
   function draw() {
-    tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.k === tab));
+    tabs.querySelectorAll('button').forEach(b => { b.setAttribute('aria-selected', b.dataset.k === tab); b.tabIndex = b.dataset.k === tab ? 0 : -1; });
     if (tab === 'news') return rows.replaceChildren(...(data.news.length ? data.news.map(x => el('a', { className: 'mnews', href: x.url, target: '_blank', rel: 'noopener noreferrer' }, el('b', {}, x.title), el('span', { className: 'mut' }, `${x.source || 'News'}, ${new Date(x.at).toLocaleString()}`))) : [el('p', { className: 'mut' }, 'No news right now.')]));
     const list = data[tab]; if (!list.length) return rows.replaceChildren(el('p', { className: 'mut' }, 'Nothing here right now.'));
     rows.replaceChildren(...list.flatMap((c, i) => {
@@ -40,6 +40,7 @@ export function startMarket({ el, usd, call, gauge, stat, held }) {
       if (![...rows.querySelectorAll('.more')].some(x => !x.hidden)) draw(); // never close what someone is reading
     } catch (e) { if (!data) rows.replaceChildren(el('p', { className: 'err' }, e.message)); }
   }
-  for (const [k, t] of [['gainers', 'Top gainers'], ['losers', 'Top losers'], ['trending', 'Trending'], ['news', 'News']]) { const b = el('button', { type: 'button' }, t); b.dataset.k = k; b.setAttribute('role', 'tab'); b.onclick = () => { if (data) { tab = k; draw(); } }; tabs.append(b); }
+  for (const [k, t] of [['gainers', 'Top gainers'], ['losers', 'Top losers'], ['trending', 'Trending'], ['news', 'News']]) { const b = el('button', { type: 'button' }, t); b.dataset.k = k; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'rows'); b.onclick = () => { if (data) { tab = k; draw(); } }; tabs.append(b); }
+  rows.id = 'rows'; rows.setAttribute('role', 'tabpanel'); tabs.onkeydown = e => { const b = [...tabs.querySelectorAll('button')], i = b.indexOf(document.activeElement), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d || i < 0) return; const nb = b[(i + d + b.length) % b.length]; nb.focus(); nb.click(); };
   rows.replaceChildren(el('p', { className: 'mut' }, 'Loading the market…')); load(); setInterval(load, 5 * 60e3); addEventListener('held', () => data && draw());
 }
