@@ -50,11 +50,55 @@ function line(points) {
   svg.setAttribute('viewBox', '0 0 600 70'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('role', 'img'); svg.setAttribute('class', 'line'); svg.setAttribute('aria-label', 'Wallet value while watching');
   p.setAttribute('points', v.map((y, i) => `${i / (v.length - 1) * 600},${hi === lo ? 35 : 66 - (y - lo) / (hi - lo) * 62}`).join(' ')); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2'); svg.append(p); return svg;
 }
+// The inbox: everything that happened to your wallets, kept in this browser only.
+const notes = () => { try { return JSON.parse(localStorage.getItem('notes') || '[]'); } catch { return []; } };
+const keepNotes = v => { try { localStorage.setItem('notes', JSON.stringify(v.slice(0, 150))); } catch {} };
+let filter = 'all';
+function notify(list) {
+  const fresh = new Set(list.filter(n => n.replace).map(n => n.id)), have = notes().filter(n => !fresh.has(n.id)), known = new Set(have.map(n => n.id)), add = []; // a newer summary replaces the older one
+  for (const n of list) if (!known.has(n.id)) { known.add(n.id); add.push({ ...n, read: false }); }
+  if (add.length) { keepNotes([...add, ...have].sort((a, b) => b.at - a.at)); drawInbox(); }
+}
+const ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString(); };
+const KIND = { scan: 'Scan', watch: 'Watching', call: 'Prediction', ai: 'AI plan' };
+function drawInbox() {
+  const all = notes(), unread = all.filter(n => !n.read).length, b = $('#unread');
+  b.hidden = !unread; b.textContent = unread > 99 ? '99+' : unread; $('#bell').setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
+  const shown = all.filter(n => filter === 'all' || (filter === 'alert' ? n.level === 'danger' || n.level === 'warn' : n.kind === filter));
+  $('#ilist').replaceChildren(...(shown.length ? shown.map(n => el('div', { className: 'inote ' + n.level + (n.read ? '' : ' new') },
+    el('p', { className: 'nmeta' }, el('span', {}, KIND[n.kind] || 'Note'), n.wallet && el('span', { className: 'addr' }, short(n.wallet)), el('time', {}, ago(n.at))), el('p', {}, n.text))) :
+    [el('p', { className: 'mut empty' }, all.length ? 'Nothing here for this filter.' : 'Nothing yet. Check a wallet or start watching one, and what happens shows up here.')]));
+}
+function openInbox(on) {
+  const box = $('#inbox'); box.hidden = !on; $('#bell').setAttribute('aria-expanded', on); document.body.classList.toggle('inboxopen', on);
+  if (on) { drawInbox(); $('#iclose').focus(); } else { keepNotes(notes().map(n => ({ ...n, read: true }))); drawInbox(); $('#bell').focus(); } // seen once the panel is closed
+}
+$('#bell').onclick = () => openInbox($('#inbox').hidden);
+$('#iclose').onclick = () => openInbox(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#inbox').hidden) openInbox(false); });
+addEventListener('click', e => { if (!$('#inbox').hidden && !$('#inbox').contains(e.target) && !$('#bell').contains(e.target)) openInbox(false); });
+$('#readall').onclick = () => { keepNotes(notes().map(n => ({ ...n, read: true }))); drawInbox(); };
+$('#iclear').onclick = () => { keepNotes([]); drawInbox(); };
+document.querySelectorAll('.ifilter button').forEach(b => b.onclick = () => { filter = b.dataset.f; document.querySelectorAll('.ifilter button').forEach(x => x.classList.toggle('on', x === b)); drawInbox(); });
+// What a scan found, as inbox lines. The same warning on the same wallet shows once a day.
+function scanNotes(s) {
+  const at = Date.now(), day = new Date().toISOString().slice(0, 10), id = t => ['scan', s.wallet, day, t].join('|'), out = [];
+  const danger = s.coins.filter(c => stateOf(c) === 'DANGER').length, watch = s.coins.filter(c => stateOf(c) === 'WATCH').length;
+  out.push({ id: id('sum'), replace: true, at, kind: 'scan', wallet: s.wallet, level: danger ? 'danger' : watch ? 'warn' : 'info', text: `Checked: wallet shows ${usd(s.total)}. The ${s.exit.coins} checked coins would sell for ${usd(s.exit.sell)} of ${usd(s.exit.shown)}. ${danger} in danger, ${watch} to watch.` });
+  if (s.brief?.first) out.push({ id: id('ai:' + s.brief.first), at, kind: 'ai', wallet: s.wallet, level: 'info', text: s.brief.first });
+  for (const c of s.coins) {
+    for (const f of c.flags) if (f.level !== 'info') out.push({ id: id(c.mint + f.key), at, kind: 'scan', wallet: s.wallet, level: f.level, text: `${c.symbol || 'Unknown coin'}: ${f.text}` });
+    const a = c.analysis; if (a && /exiting|trimming/.test(a.action)) out.push({ id: id(c.mint + a.action), at, kind: 'scan', wallet: s.wallet, level: a.score >= 70 ? 'danger' : 'warn', text: `${c.symbol}: ${a.action}. ${a.reason} Risk ${a.score}/100.` });
+    if (c.plan) out.push({ id: id(c.mint + 'plan'), at, kind: 'scan', wallet: s.wallet, level: 'info', text: `${c.symbol}: four smaller sells could bring about ${usd(c.plan.gain)} more than one, if the pool refills between sells.` });
+  }
+  for (const b of s.bait) out.push({ id: id('bait' + b.mint), at, kind: 'scan', wallet: s.wallet, level: 'danger', text: `${b.symbol || 'A coin'} was sent to you and looks like bait. Do not open links in its name.` });
+  notify(out);
+}
 let heldIds = new Set();
 function show(s) {
   heldIds = new Set(s.coins.map(c => c.coingeckoId).filter(Boolean)); dispatchEvent(new Event('held'));
   save([{ wallet: s.wallet, total: s.total }, ...saved().filter(w => w.wallet !== s.wallet)].slice(0, 10)); wallets();
-  plans = s.brief?.coins || {};
+  plans = s.brief?.coins || {}; setTimeout(() => scanNotes(s));
   const count = k => s.coins.filter(c => stateOf(c) === k).length, biggest = s.coins[0] && s.total > 0 ? Math.round(s.coins[0].value / s.total * 100) : 0;
   const gap = s.exit.shown - s.exit.sell, coins = s.coins.filter(c => c.deep || c.flags.length), guard = el('button', {}, 'Watch my exits for 7 days');
   guard.onclick = async () => { guard.disabled = true; try { const g = await call('/api/guard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: s.wallet }) }); keep([g.id, ...ids()].slice(0, 10)); await guards(); $('#guards').scrollIntoView({ behavior: 'smooth' }); } catch (e) { $('#msg').replaceChildren(el('p', { className: 'err' }, e.message)); } guard.disabled = false; };
@@ -144,6 +188,8 @@ async function guards(force) {
       g.log.slice(0, 30).map(l => el('div', { className: 'log' }, el('time', {}, new Date(l.at).toLocaleString()), el('span', { className: l.level }, l.text))), mailBox(g), el('div', { className: 'act' }, more, bell, stop));
   }));
   $('#guards').replaceChildren(...cards.filter(Boolean)); $('#none').hidden = live.length > 0; alertNew(live);
+  notify(live.flatMap(g => [...g.log.slice(0, 40).map(l => ({ id: ['w', g.id, l.at, l.text].join('|'), at: l.at, kind: 'watch', wallet: g.wallet, level: l.level, text: l.text })),
+    ...g.calls.filter(k => k.result && !k.result.missed).map(k => ({ id: ['c', g.id, k.at, k.mint].join('|'), at: k.result.at, kind: 'call', wallet: g.wallet, level: k.result.right ? 'info' : 'warn', text: `${k.symbol}: called ${k.outlook} a day earlier. ${k.result.right ? 'Right' : 'Wrong'}, it moved ${(k.result.move * 100).toFixed(1)}%.` }))]));
 }
 $('#try').onclick = () => { $('#w').value = 'AgmLJBMDCqWynYnQiPCuj9ewsNNsBJXyzoUhD9LJzN51'; scan($('#w').value); };
 curve($('#demo'), usd);
@@ -152,10 +198,10 @@ const root = document.documentElement, isDark = () => root.dataset.theme ? root.
 const redraw = coin($('#coin'), () => isDark() ? ['#b2eb76', '#121d0b'] : ['#18280e', '#f4faed']);
 const label = () => { $('#theme').textContent = isDark() ? 'Light' : 'Dark'; redraw?.(); };
 $('#theme').onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} label(); }; label();
-$('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}))); try { localStorage.removeItem('bg'); localStorage.removeItem('wallets'); } catch {} $('#out').replaceChildren(); $('#w').value = ''; wallets(); guards(); $('#msg').replaceChildren(el('p', {}, 'Cleared. Your saved wallets and watches are gone.')); };
+$('#forget').onclick = async () => { await Promise.all(ids().map(id => call('/api/guard?id=' + id, { method: 'DELETE' }).catch(() => {}))); try { localStorage.removeItem('bg'); localStorage.removeItem('wallets'); localStorage.removeItem('notes'); } catch {} drawInbox(); $('#out').replaceChildren(); $('#w').value = ''; wallets(); guards(); $('#msg').replaceChildren(el('p', {}, 'Cleared. Your saved wallets and watches are gone.')); };
 // Where watching is off, the page must not promise it.
 call('/api/status').then(st => {
   if (st.brain) document.body.classList.add('brain');
   if (st.watch) return; document.body.classList.add('nowatch'); $('.lead').textContent = 'Egresso reads your Solana wallet and asks what each coin would really sell for.';
   $('#watching h2').textContent = '7-day watching is coming'; $('#watching p:not(.mono)').textContent = 'It is not switched on yet. Scans, risk scores and the market work now.'; $('#none').hidden = true; }).catch(() => {});
-wallets(); guards(); setInterval(() => guards(), 60000); mailLink(); addEventListener('hashchange', mailLink);
+wallets(); guards(); drawInbox(); setInterval(() => { guards(); drawInbox(); }, 60000); mailLink(); addEventListener('hashchange', mailLink);
