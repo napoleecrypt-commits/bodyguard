@@ -76,3 +76,4 @@ h1{font-size:clamp(28px,8.6vw,38px)}.stage{grid-template-columns:minmax(0,1fr) 1
 @media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stage canvas{grid-column:1/-1;grid-row:1;width:200px;height:200px;margin:0 auto}.ex{margin-top:-34px}}
 @media(max-width:560px){.stage canvas{width:160px;height:160px}.ex{margin-top:-26px}}
 @media(max-width:345px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stage canvas{width:120px;height:120px}}
+.ai-only{display:none!important}.brain .ai-only{display:inline!important}.brain .built li.ai-only{display:flex!important}
